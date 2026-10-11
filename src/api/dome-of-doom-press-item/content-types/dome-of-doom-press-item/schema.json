@@ -33,6 +33,14 @@
       "type": "media",
       "multiple": false,
       "allowedTypes": ["images"]
+    },
+    "ogImage": {
+      "type": "string"
+    },
+    "imageMode": {
+      "type": "enumeration",
+      "enum": ["og", "placeholder", "override"],
+      "default": "og"
     }
   }
 }
