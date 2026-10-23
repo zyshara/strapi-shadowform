@@ -14,7 +14,12 @@
     },
     "label_role": {
       "type": "enumeration",
-      "enum": ["reissue", "original", "physical", "other"]
+      "enum": [
+        "reissue",
+        "original",
+        "physical",
+        "other"
+      ]
     },
     "description": {
       "type": "blocks"
@@ -22,11 +27,22 @@
     "primary_image": {
       "type": "media",
       "multiple": false,
-      "allowedTypes": ["images"]
+      "allowedTypes": [
+        "images"
+      ]
     },
     "type": {
       "type": "enumeration",
-      "enum": ["album", "ep", "single", "compilation", "sample_pack"]
+      "enum": [
+        "album",
+        "ep",
+        "single",
+        "compilation",
+        "sample_pack"
+      ]
+    },
+    "spotify_url": {
+      "type": "string"
     }
   },
   "config": {}
