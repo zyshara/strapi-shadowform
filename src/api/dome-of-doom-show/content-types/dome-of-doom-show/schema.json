@@ -9,7 +9,6 @@
   "options": {
     "draftAndPublish": true
   },
-  "pluginOptions": {},
   "attributes": {
     "name": {
       "type": "string"
@@ -19,6 +18,102 @@
     },
     "date": {
       "type": "date"
+    },
+    "source_id": {
+      "type": "string",
+      "unique": true
+    },
+    "end_date": {
+      "type": "date"
+    },
+    "start_time": {
+      "type": "time"
+    },
+    "end_time": {
+      "type": "time"
+    },
+    "timezone": {
+      "type": "string"
+    },
+    "date_kind": {
+      "type": "enumeration",
+      "enum": [
+        "event",
+        "performance",
+        "festival"
+      ],
+      "default": "event"
+    },
+    "festival_start_date": {
+      "type": "date"
+    },
+    "festival_end_date": {
+      "type": "date"
+    },
+    "type": {
+      "type": "enumeration",
+      "enum": [
+        "Show",
+        "Festival",
+        "Radio",
+        "Tour"
+      ],
+      "default": "Show"
+    },
+    "venue": {
+      "type": "string"
+    },
+    "city": {
+      "type": "string"
+    },
+    "state": {
+      "type": "string"
+    },
+    "country": {
+      "type": "string",
+      "maxLength": 2
+    },
+    "tour_name": {
+      "type": "string"
+    },
+    "artists": {
+      "type": "relation",
+      "relation": "manyToMany",
+      "target": "api::dome-of-doom-artist.dome-of-doom-artist"
+    },
+    "flyer": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::dome-of-doom-media-item.dome-of-doom-media-item"
+    },
+    "page": {
+      "type": "relation",
+      "relation": "oneToOne",
+      "target": "api::dome-of-doom-show-page.dome-of-doom-show-page",
+      "mappedBy": "show"
+    },
+    "media_items": {
+      "type": "relation",
+      "relation": "manyToMany",
+      "target": "api::dome-of-doom-media-item.dome-of-doom-media-item",
+      "mappedBy": "shows"
+    },
+    "verification": {
+      "type": "enumeration",
+      "enum": [
+        "unverified",
+        "partial",
+        "checked"
+      ],
+      "default": "unverified"
+    },
+    "source_notes": {
+      "type": "text",
+      "private": true
+    },
+    "source_urls": {
+      "type": "json",
+      "private": true
     }
   }
 }

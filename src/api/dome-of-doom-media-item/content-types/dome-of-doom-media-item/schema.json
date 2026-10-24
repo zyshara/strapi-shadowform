@@ -1,0 +1,90 @@
+{
+  "kind": "collectionType",
+  "collectionName": "dome_of_doom_media_items",
+  "info": {
+    "singularName": "dome-of-doom-media-item",
+    "pluralName": "dome-of-doom-media-items",
+    "displayName": "Dome of Doom Media Item"
+  },
+  "options": {
+    "draftAndPublish": true
+  },
+  "attributes": {
+    "source_id": {
+      "type": "string",
+      "unique": true
+    },
+    "title": {
+      "type": "string",
+      "required": true
+    },
+    "format": {
+      "type": "enumeration",
+      "enum": [
+        "image",
+        "video"
+      ],
+      "required": true
+    },
+    "category": {
+      "type": "enumeration",
+      "enum": [
+        "flyer",
+        "photograph",
+        "live_set",
+        "interview",
+        "music_video",
+        "recap",
+        "other"
+      ],
+      "default": "other"
+    },
+    "image": {
+      "type": "media",
+      "multiple": false,
+      "allowedTypes": [
+        "images"
+      ]
+    },
+    "video_url": {
+      "type": "string"
+    },
+    "thumbnail": {
+      "type": "media",
+      "multiple": false,
+      "allowedTypes": [
+        "images"
+      ]
+    },
+    "alt_text": {
+      "type": "text"
+    },
+    "description": {
+      "type": "text"
+    },
+    "credit": {
+      "type": "string"
+    },
+    "credit_url": {
+      "type": "string"
+    },
+    "date": {
+      "type": "date"
+    },
+    "include_in_media_index": {
+      "type": "boolean",
+      "default": true
+    },
+    "artists": {
+      "type": "relation",
+      "relation": "manyToMany",
+      "target": "api::dome-of-doom-artist.dome-of-doom-artist"
+    },
+    "shows": {
+      "type": "relation",
+      "relation": "manyToMany",
+      "target": "api::dome-of-doom-show.dome-of-doom-show",
+      "inversedBy": "media_items"
+    }
+  }
+}

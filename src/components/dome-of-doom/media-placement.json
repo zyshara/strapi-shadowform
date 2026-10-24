@@ -1,0 +1,16 @@
+{
+  "collectionName": "components_dod_media_placement",
+  "info": {
+    "displayName": "Media Placement"
+  },
+  "attributes": {
+    "media_item": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::dome-of-doom-media-item.dome-of-doom-media-item"
+    },
+    "caption": {
+      "type": "text"
+    }
+  }
+}

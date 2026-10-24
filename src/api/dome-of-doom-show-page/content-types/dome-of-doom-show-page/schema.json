@@ -1,0 +1,52 @@
+{
+  "kind": "collectionType",
+  "collectionName": "dome_of_doom_show_pages",
+  "info": {
+    "singularName": "dome-of-doom-show-page",
+    "pluralName": "dome-of-doom-show-pages",
+    "displayName": "Dome of Doom Show Page"
+  },
+  "options": {
+    "draftAndPublish": true
+  },
+  "attributes": {
+    "slug": {
+      "type": "uid",
+      "required": true
+    },
+    "show": {
+      "type": "relation",
+      "relation": "oneToOne",
+      "target": "api::dome-of-doom-show.dome-of-doom-show",
+      "inversedBy": "page"
+    },
+    "description": {
+      "type": "text"
+    },
+    "lineup": {
+      "type": "component",
+      "repeatable": true,
+      "component": "dome-of-doom.lineup-credit"
+    },
+    "primary_cta": {
+      "type": "component",
+      "repeatable": false,
+      "component": "dome-of-doom.event-link"
+    },
+    "links": {
+      "type": "component",
+      "repeatable": true,
+      "component": "dome-of-doom.event-link"
+    },
+    "videos": {
+      "type": "component",
+      "repeatable": true,
+      "component": "dome-of-doom.media-placement"
+    },
+    "photos": {
+      "type": "component",
+      "repeatable": true,
+      "component": "dome-of-doom.media-placement"
+    }
+  }
+}

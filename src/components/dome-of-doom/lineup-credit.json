@@ -1,0 +1,17 @@
+{
+  "collectionName": "components_dod_lineup_credit",
+  "info": {
+    "displayName": "Lineup Credit"
+  },
+  "attributes": {
+    "name": {
+      "type": "string",
+      "required": true
+    },
+    "artist": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::dome-of-doom-artist.dome-of-doom-artist"
+    }
+  }
+}
