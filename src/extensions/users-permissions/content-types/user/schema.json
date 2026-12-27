@@ -65,12 +65,6 @@
       "target": "plugin::users-permissions.role",
       "inversedBy": "users",
       "configurable": false
-    },
-    "wedding_guest_profile": {
-      "type": "relation",
-      "relation": "oneToOne",
-      "target": "api::wedding-guest-profile.wedding-guest-profile",
-      "mappedBy": "user"
     }
   }
 }
