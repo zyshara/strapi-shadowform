@@ -1,5 +1,9 @@
 # CMS change notes
 
+## 2026-12-27 — Local account worker
+
+The web pilot launches `scripts/local-account-worker.js` as a child with development SQLite. It only accepts Discord sign-in and current-account checks over the parent process channel. No public API or deployment settings changed.
+
 ## 2026-12-27 — Shared account pilot
 
 Tested four internal collections with the Strapi 5 query engine. Explicit unique indexes prevent duplicate provider identities and memberships at the database layer. No existing user schema changes, provider credentials or production migration. See the [pilot notes](architecture.md#shared-accounts-pilot-local-feature-branch).

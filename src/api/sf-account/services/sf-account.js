@@ -49,6 +49,10 @@ module.exports = ({ strapi }) => {
     accountProvider: account.accountKey + ':' + provider,
   } });
   return {
+    async currentAccount(actor) {
+      const account = await active(actor);
+      return { id: account.accountKey, plannerOwner: owner(account.accountKey) };
+    },
     async signIn({ provider, subject }) {
       const providerSubject = identityKey(provider, subject);
       return strapi.db.transaction(async () => {
