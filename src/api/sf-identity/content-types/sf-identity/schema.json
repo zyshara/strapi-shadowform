@@ -1,0 +1,64 @@
+{
+  "kind": "collectionType",
+  "collectionName": "sf_identitys",
+  "info": {
+    "singularName": "sf-identity",
+    "pluralName": "sf-identitys",
+    "displayName": "Shadowform identity"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {
+    "content-manager": {
+      "visible": false
+    },
+    "content-type-builder": {
+      "visible": false
+    }
+  },
+  "attributes": {
+    "provider": {
+      "type": "enumeration",
+      "enum": [
+        "discord",
+        "battlenet"
+      ],
+      "required": true
+    },
+    "providerSubject": {
+      "type": "string",
+      "required": true,
+      "private": true,
+      "unique": true
+    },
+    "accountProvider": {
+      "type": "string",
+      "required": true,
+      "private": true,
+      "unique": true
+    },
+    "account": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::sf-account.sf-account",
+      "private": true
+    }
+  },
+  "indexes": [
+    {
+      "name": "sf_provider_subject_uq",
+      "columns": [
+        "provider_subject"
+      ],
+      "type": "unique"
+    },
+    {
+      "name": "sf_account_provider_uq",
+      "columns": [
+        "account_provider"
+      ],
+      "type": "unique"
+    }
+  ]
+}

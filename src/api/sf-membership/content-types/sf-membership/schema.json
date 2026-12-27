@@ -1,0 +1,57 @@
+{
+  "kind": "collectionType",
+  "collectionName": "sf_memberships",
+  "info": {
+    "singularName": "sf-membership",
+    "pluralName": "sf-memberships",
+    "displayName": "Shadowform membership"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {
+    "content-manager": {
+      "visible": false
+    },
+    "content-type-builder": {
+      "visible": false
+    }
+  },
+  "attributes": {
+    "membershipKey": {
+      "type": "string",
+      "required": true,
+      "private": true,
+      "unique": true
+    },
+    "account": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::sf-account.sf-account",
+      "private": true
+    },
+    "guild": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::sf-guild.sf-guild",
+      "private": true
+    },
+    "role": {
+      "type": "enumeration",
+      "enum": [
+        "member",
+        "admin"
+      ],
+      "required": true
+    }
+  },
+  "indexes": [
+    {
+      "name": "sf_membership_key_uq",
+      "columns": [
+        "membership_key"
+      ],
+      "type": "unique"
+    }
+  ]
+}

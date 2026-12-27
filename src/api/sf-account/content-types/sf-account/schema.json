@@ -1,0 +1,48 @@
+{
+  "kind": "collectionType",
+  "collectionName": "sf_accounts",
+  "info": {
+    "singularName": "sf-account",
+    "pluralName": "sf-accounts",
+    "displayName": "Shadowform account"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {
+    "content-manager": {
+      "visible": false
+    },
+    "content-type-builder": {
+      "visible": false
+    }
+  },
+  "attributes": {
+    "accountKey": {
+      "type": "string",
+      "required": true,
+      "private": true,
+      "unique": true
+    },
+    "blocked": {
+      "type": "boolean",
+      "required": true,
+      "default": false
+    },
+    "cmsUser": {
+      "type": "relation",
+      "relation": "oneToOne",
+      "target": "plugin::users-permissions.user",
+      "private": true
+    }
+  },
+  "indexes": [
+    {
+      "name": "sf_account_key_uq",
+      "columns": [
+        "account_key"
+      ],
+      "type": "unique"
+    }
+  ]
+}

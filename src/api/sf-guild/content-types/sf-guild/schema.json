@@ -1,0 +1,42 @@
+{
+  "kind": "collectionType",
+  "collectionName": "sf_guilds",
+  "info": {
+    "singularName": "sf-guild",
+    "pluralName": "sf-guilds",
+    "displayName": "Shadowform guild"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {
+    "content-manager": {
+      "visible": false
+    },
+    "content-type-builder": {
+      "visible": false
+    }
+  },
+  "attributes": {
+    "guildKey": {
+      "type": "string",
+      "required": true,
+      "private": true,
+      "unique": true
+    },
+    "name": {
+      "type": "string",
+      "required": true,
+      "private": true
+    }
+  },
+  "indexes": [
+    {
+      "name": "sf_guild_key_uq",
+      "columns": [
+        "guild_key"
+      ],
+      "type": "unique"
+    }
+  ]
+}

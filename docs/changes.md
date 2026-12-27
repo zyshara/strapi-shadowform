@@ -1,5 +1,9 @@
 # CMS change notes
 
+## 2026-12-27 — Shared account pilot
+
+Tested four internal collections with the Strapi 5 query engine. Explicit unique indexes prevent duplicate provider identities and memberships at the database layer. No existing user schema changes, provider credentials or production migration. See the [pilot notes](architecture.md#shared-accounts-pilot-local-feature-branch).
+
 ## 2026-12-27 — Retire wedding functionality
 
 Remove the dietary restriction, guest profile, invite token, quest log and RSVP APIs, their generated types and the guest profile relation on the shared user. Keep shared user accounts, plugin roles and unrelated CMS content. The frontend retires the old password reset page separately.
