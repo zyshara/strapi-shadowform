@@ -1,5 +1,9 @@
 # CMS change notes
 
+## Raid scheduling controls
+
+Group days, hours and minutes for duration, signup cutoff and confirmation cutoff. Use the run icon grid and raid instance selector. Keep officer notes restricted to existing raid managers.
+
 ## Individual raid publication
 
 Added private weekly drafts, character signups, per-run publication, configurable durations and confirmation deadlines, declines and cross-guild overlap checks. Deploy the CMS before the web tenant.

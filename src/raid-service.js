@@ -65,6 +65,7 @@ module.exports = ({ strapi, raids, guildByKey, active, capabilities, canPlan, me
         guildKey: guild.guildKey, guildName: guild.name, key: event.raidKey, title: event.title,
         startsAt: event.startsAt, deadline: new Date(close).toISOString(), open: !cfg.cancelled && Date.now() < close, past, cancelled:Boolean(cfg.cancelled), description:cfg.description,
         duration:cfg.duration || 180, icon:cfg.icon || '🌺', hours:cfg.hours || 0,
+        confirmMinutes:cfg.confirmMinutes ?? (cfg.hours ?? 0)*60,
         confirmBy:new Date(windows.due(event)).toISOString(),
         visibility: cfg.visibility, templateKey: cfg.template, attendance: true, manager,
         ...(manager ? { pool:policy.week(event.startsAt),draft:cfg.draft,published:cfg.published || event.signups.some(s=>s.assignment),officerNotes:cfg.officerNotes, invites: cfg.guests || [], revision: new Date(event.updatedAt).toISOString() } : {}),

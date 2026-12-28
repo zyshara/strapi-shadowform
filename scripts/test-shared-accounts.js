@@ -189,6 +189,10 @@ async function run() {
     assert.equal(await checkWindow([alt]),null);
     assert.equal(windows.timing({duration:'0'}),null);
     assert.equal(windows.timing({hours:'-1'}),null);
+    assert.equal(windows.timing({confirmMinutes:'10081'}),null);
+    assert.equal(windows.timing({}, {hours:24}).confirmMinutes,1440);
+    assert.equal(windows.timing({confirmMinutes:'0'}, {hours:24}).confirmMinutes,0);
+    assert.equal(windows.due({...one,settings:{hours:24}}),Date.parse(one.startsAt)-86400000);
     }
     const barrow = policy.settings({ template: 'barrow' });
     assert.equal(policy.settings({ template: 'unknown' }), null);
@@ -297,6 +301,12 @@ async function run() {
     assert.equal((await manage('compose',layout,second)).saved,false);
     assert.equal((await manage('compose',{...layout,slot1:'6',choice1:'primary'})).saved,false);
     const deadlines = hours=>manage('edit',{startsAt:event.startsAt,title:'Board',deadline:'60',hours});
+    assert.equal((await manage('edit',{startsAt:event.startsAt,title:'Board',deadline:'65',duration:'195',confirmMinutes:'75',icon:'🌙'})).saved,true);
+    const editedRun=await viewBoard();
+    assert.equal(editedRun.confirmMinutes,75);
+    assert.equal(editedRun.duration,195);
+    assert.equal(editedRun.icon,'🌙');
+    assert.equal(Date.parse(editedRun.confirmBy),Date.parse(event.startsAt)-75*60000);
     assert.equal((await deadlines('25')).saved,true);
     assert.equal((await manage('compose',layout)).reason,'expired');
     assert.equal((await deadlines('1')).saved,true);
