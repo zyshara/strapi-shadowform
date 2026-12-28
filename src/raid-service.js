@@ -118,7 +118,7 @@ module.exports = ({ strapi, raids, guildByKey, active, capabilities, canPlan, me
       if (['draft','compose','manual','remove','cancel'].includes(action)) {
         if (past || (!await canPlan(account,event.guild))) return denied;
         if (input.revision !== new Date(event.updatedAt).toISOString()) return {saved:false,reason:'stale'};
-        return management.manage({action,input,event,signups,raids});
+        return management.manage({action,input,event,signups,raids,characters,matches});
       }
       if (action === 'edit') {
         if (!await canPlan(account,event.guild)) return denied;

@@ -1,5 +1,9 @@
 # CMS change notes
 
+## Guild raid picker and invitations
+
+Managers can open scheduled rosters by instance and reset week, browse the guild alongside signups, and privately propose unsigned members. Only published seats request confirmation.
+
 ## Raid scheduling controls
 
 Group days, hours and minutes for duration, signup cutoff and confirmation cutoff. Use the run icon grid and raid instance selector. Keep officer notes restricted to existing raid managers.

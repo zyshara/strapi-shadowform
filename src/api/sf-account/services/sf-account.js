@@ -160,6 +160,7 @@ module.exports = ({ strapi }) => {
           .map(({title,startsAt}) => ({title,startsAt})),
         banner: art.has(key + ':banner'), icon: art.has(key + ':icon'), syncedAt: guild.syncedAt, members: (guild.roster || []).map(c => ({
         ...(canBrand || ids.has(c.id) ? { id: c.id } : {}),
+        ...(canManage ? {specs:require('../../../raid-policy').specsFor(c)} : {}),
         ...(canBrand ? {editor:!!guild.leadership?.[c.id]?.editor} : {}),
         siteAdmin:siteIds.has(c.id),
         inferred: c.guildMaster ? 'Guild Master' : c.officer ? 'Officer' : 'Member',

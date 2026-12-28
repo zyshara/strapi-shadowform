@@ -22,7 +22,7 @@ const specs = new Map([
   ['Druid', ['Balance', 'Feral Combat', 'Restoration']],
 ]);
 const specsFor = character => specs.get(character.characterClass) || [];
-const present = status => ['Available', 'Late'].includes(status);
+const present = status => ['Available', 'Late', 'Invited'].includes(status);
 const nameOf = c => [c.firstName, c.lastName].filter(Boolean).join(' ');
 const normalize = name => name.trim().replace(/\s+/g, ' ').toLowerCase();
 

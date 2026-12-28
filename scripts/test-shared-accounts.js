@@ -350,6 +350,31 @@ async function run() {
     await service.syncKden([{...member,officer:true},outsider]);
     assert.equal((await service.guildPage(first)).canBrand,true);
     assert.equal((await service.currentAccount(first)).guilds.find(g=>g.key===kden).canManage,true);
+    {
+      const {key}=await create({title:'Invitation test',template:'barrow',startsAt:new Date(Date.now()+15*86400000).toISOString()});
+      const view=async who=>(await service.currentAccount(who)).events.find(e=>e.key===key);
+      const invite=async (action,id,who=first)=>service.raidAction(who,action,{key,revision:(await view(first)).revision,
+        additions:JSON.stringify([{id,role:'Healer',spec:'Holy',actor:first,name:'Ignore me'}]),slot0:'1',choice0:'primary'});
+      assert.equal((await invite('draft','300',second)).saved,false);
+      assert.equal((await invite('draft','9876')).saved,false);
+      await service.syncKden([{...member,officer:true},outsider,{...member,id:'998',name:'Unlinked'}]);
+      assert.equal((await invite('draft','998')).saved,true);
+      assert.equal((await invite('compose','998')).reason,'unlinked');
+      assert.equal((await view(first)).draft[0].id,'998');
+      assert.equal((await view(second)).signups.length,0);
+      await service.syncKden([{...member,officer:true},outsider]);
+      assert.equal((await invite('compose','998')).reason,'membership');
+      assert.equal((await invite('draft','300')).saved,true);
+      assert.equal((await view(first)).draft[0].name,'Guest');
+      assert.equal((await view(second)).draft,undefined);
+      assert.equal((await view(second)).signups.length,0);
+      assert.equal((await invite('compose','300')).saved,true);
+      const offered=(await view(second)).signups[0];
+      assert.ok(offered.mine && offered.ticket && !offered.confirmed);
+      assert.equal((await service.raidAction(second,'confirm',{key,ticket:offered.ticket})).saved,true);
+      assert.equal((await view(first)).signups[0].confirmed,true);
+      assert.equal((await service.raidAction(first,'cancel',{key,revision:(await view(first)).revision,confirm:'cancel'})).saved,true);
+    }
     assert.equal(await access(first,'300','editor'),false);
     assert.equal(await access(first,'300','raidLeader',true,other.key),false);
     assert.equal(await access(first,'300','raidLeader'),true);
