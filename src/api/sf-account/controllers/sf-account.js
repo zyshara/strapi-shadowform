@@ -7,7 +7,7 @@ module.exports = ({strapi}) => ({
     ctx.set('Cache-Control','no-store');
     const secret = process.env.SF_PLANNER_SERVICE_TOKEN;
     const owner = process.env.SF_PLANNER_OWNER_ID;
-    if (process.env.SF_PLANNER_MODE !== 'owner' || !owner || !secret || secret.length < 43) {
+    if (!['owner','guild'].includes(process.env.SF_PLANNER_MODE) || !owner || !secret || secret.length < 43) {
       ctx.status=404;
       return;
     }

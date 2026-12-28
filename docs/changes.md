@@ -73,3 +73,7 @@ Tested four internal collections with the Strapi 5 query engine. Explicit unique
 Remove the dietary restriction, guest profile, invite token, quest log and RSVP APIs, their generated types and the guest profile relation on the shared user. Keep shared user accounts, plugin roles and unrelated CMS content. The frontend retires the old password reset page separately.
 
 Strapi schema synchronization can remove stored data on startup. A backup is part of the release procedure. Git records the code change. Heroku releases and database backup history record operational status.
+
+## December 28, 2026 · Phase 4
+
+Strapi validates Battle.net IDs against fresh KDEN and CUZZOS rosters, creates accounts transactionally, and rechecks eligibility on session reads and protected operations. The owner bypasses guild membership checks.

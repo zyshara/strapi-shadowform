@@ -25,6 +25,11 @@ module.exports = ({ strapi }) => {
     }, select: ['blizzardId'] });
     return matches(new Set(owned.map(c => c.blizzardId)), guild);
   }
+  const betaGuilds = [kdenKey, 'forever:us:31476'];
+  async function eligible(ids) {
+    const rows = await guilds.findMany({where:{guildKey:{$in:betaGuilds}}});
+    return rows.some(guild=>matches(ids,guild).size>0);
+  }
   const owner = key => Boolean(key) && key === process.env.SF_PLANNER_OWNER_ID;
 
   function identityKey(provider, subject) {
@@ -163,6 +168,41 @@ module.exports = ({ strapi }) => {
       })) };
     },
     raidAction,
+    async betaAccess(actor) {
+      if (!actor) return false;
+      const account = await active(actor);
+      if (owner(actor)) return true;
+      const rows = await characters.findMany({where:{
+        account:{id:account.id}, identity:{account:{id:account.id},provider:'battlenet'},
+        gameVersion:'forever',region:'us',current:true,level:60,
+      },select:['blizzardId']});
+      return eligible(new Set(rows.map(row=>row.blizzardId)));
+    },
+    async betaLogin({provider,subject,characters:rows,discord}) {
+      const linked = await identities.findOne({
+        where:{providerSubject:identityKey(provider,subject)},populate:{account:{select:['accountKey']}},
+      });
+      const existing = linked?.account?.accountKey;
+      if (provider==='discord') {
+        if (!linked) return {verify:true};
+        return await this.betaAccess(existing) ? this.currentAccount(existing) : null;
+      }
+      if (!Array.isArray(rows)) return null;
+      // Never attach an unrecognized Discord login to an existing Battle.net account.
+      if (existing && discord) return {conflict:true};
+      if (!existing && !await eligible(new Set(rows.filter(c=>c.level===60).map(c=>c.blizzardId)))) return null;
+      const actor = await strapi.db.transaction(async()=>{
+        const key = existing || randomUUID();
+        if (!existing) {
+          const account = await accounts.create({data:{accountKey:key,blocked:false}});
+          await attach(account,provider,identityKey(provider,subject));
+          if (discord) await this.link(key,{provider:'discord',subject:discord});
+        }
+        await this.syncForever(key,subject,rows);
+        return key;
+      });
+      return await this.betaAccess(actor) ? this.currentAccount(actor) : null;
+    },
     async ownsIdentity(actor, { provider, subject }) {
       const account = await active(actor);
       return Boolean(await identities.findOne({ where: {

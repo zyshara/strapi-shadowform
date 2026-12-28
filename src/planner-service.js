@@ -3,7 +3,7 @@ const {randomUUID} = require('node:crypto');
 
 // Only hashed browser tokens cross the service boundary. Consume the OAuth
 // attempt with a conditional delete so concurrent callbacks cannot both win.
-async function state(strapi,owner,{kind,key,op,data}) {
+async function state(strapi,allowed,{kind,key,op,data}) {
   if (!['session','attempt','lease'].includes(kind) || !/^[\w-]{43}$/.test(key)) throw Error('Invalid state key');
   const stateKey = kind+':'+key;
   const db = strapi.db.connection;
@@ -15,12 +15,12 @@ async function state(strapi,owner,{kind,key,op,data}) {
     if (!row) return null;
     if (op === 'take' && !await table().where({id:row.id}).del()) return null;
     const payload = typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload;
-    if (kind==='session' && payload.actor!==owner) return null;
+    if (kind==='session' && !await allowed(payload.actor)) return null;
     return payload;
   }
   if (op !== 'set' || !Number.isSafeInteger(data?.until) || data.until <= now ||
       data.until > now+(kind==='session'?28860000:660000) ||
-      (kind==='session' && data.actor!==owner)) throw Error('Invalid state');
+      (kind==='session' && !await allowed(data.actor))) throw Error('Invalid state');
   await db('sf_states').where('expires','<=',now).del();
   const entry = {document_id:randomUUID().replaceAll('-','').slice(0,24),state_key:stateKey,
     payload:JSON.stringify(data),expires:data.until};
@@ -30,7 +30,10 @@ async function state(strapi,owner,{kind,key,op,data}) {
 
 async function dispatch(strapi,owner,action,value) {
   const service = strapi.service('api::sf-account.sf-account');
-  if (action==='state') return state(strapi,owner,value);
+  const beta = process.env.SF_PLANNER_MODE==='guild';
+  const allowed = actor => Boolean(owner && actor) && (actor===owner || (beta && service.betaAccess(actor)));
+  if (action==='state') return state(strapi,allowed,value);
+  if (action==='betaLogin') return beta && owner ? service.betaLogin(value) : null;
   if (action==='discord' || action==='battlenet') {
     if (!await service.ownsIdentity(owner,{provider:action,subject:value})) return null;
     return service.currentAccount(owner);
@@ -38,7 +41,7 @@ async function dispatch(strapi,owner,action,value) {
   if (action==='guildList') return service.foreverGuilds();
   if (action==='refreshGuild') return service.storeRoster(value.guild);
   const actor = ['current','kden'].includes(action) ? value : value?.actor;
-  if (!owner || owner!==actor) throw Error('Inactive account');
+  if (!await allowed(actor)) throw Error('Inactive account');
   switch (action) {
     case 'current': return service.currentAccount(actor);
     case 'kden': return service.guildPage(actor);
