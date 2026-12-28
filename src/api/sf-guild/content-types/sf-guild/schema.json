@@ -18,6 +18,9 @@
     }
   },
   "attributes": {
+    "roster": { "type": "json", "private": true },
+    "leadership": { "type": "json", "private": true },
+    "syncedAt": { "type": "datetime", "private": true },
     "guildKey": {
       "type": "string",
       "required": true,

@@ -1,0 +1,13 @@
+{
+  "kind": "collectionType",
+  "collectionName": "sf_guild_images",
+  "info": { "singularName": "sf-guild-image", "pluralName": "sf-guild-images", "displayName": "Guild image" },
+  "options": { "draftAndPublish": false },
+  "pluginOptions": { "content-manager": { "visible": false }, "content-type-builder": { "visible": false } },
+  "attributes": {
+    "imageKey": { "type": "string", "required": true, "private": true, "unique": true },
+    "guild": { "type": "relation", "relation": "manyToOne", "target": "api::sf-guild.sf-guild", "private": true },
+    "webp": { "type": "text", "private": true, "required": true }
+  },
+  "indexes": [{ "name": "sf_guild_image_key_uq", "columns": ["image_key"], "type": "unique" }]
+}

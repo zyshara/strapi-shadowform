@@ -26,13 +26,60 @@ async function start() {
   });
   process.on('message', async ({ id, action, value }) => {
     try {
-      if (!['discord', 'current'].includes(action)) throw new Error('Unknown operation');
-      const actor = action === 'discord'
-        ? await accounts.signIn({ provider: 'discord', subject: value }) : value;
+      if (action === 'raidAction') {
+        const account = await accounts.raidAction(value.actor, value.action, value.input);
+        if (process.connected) process.send({ id, account });
+        return;
+      }
+      if (action === 'guildList' || action === 'refreshGuild' || action === 'registerGuild') {
+        const account = action === 'guildList' ? await accounts.foreverGuilds()
+          : await accounts.storeRoster(value.guild, action === 'registerGuild' ? value.actor || null : undefined);
+        if (process.connected) process.send({id,account});
+        return;
+      }
+      if (action === 'setLeadership') {
+        const saved = await accounts[action](value);
+        if (process.connected) process.send({ id, account: { saved } });
+        return;
+      }
+      if (action === 'guildImage') {
+        const account = await accounts.guildImage(value);
+        if (process.connected) process.send({ id, account });
+        return;
+      }
+      if (action === 'guildPage') {
+        const account = await accounts.guildPage(value.actor, value.key);
+        if (process.connected) process.send({ id, account });
+        return;
+      }
+      if (action === 'syncKden' || action === 'kden') {
+        const account = action === 'syncKden' ? await accounts.syncKden(value) : await accounts.guildPage(value);
+        if (process.connected) process.send({ id, account });
+        return;
+      }
+      let actor;
+      if (action === 'current') actor = value;
+      else if (action === 'syncForever') {
+        actor = value.actor;
+        await accounts.syncForever(actor, value.subject, value.characters);
+      }
+      else if (action === 'verifyBattleNet') {
+        actor = value.actor;
+        if (!await accounts.ownsIdentity(actor, { provider: 'battlenet', subject: value.subject })) {
+          throw new Error('Inactive account');
+        }
+      }
+      else if (action === 'link') {
+        actor = value.actor;
+        await accounts.link(actor, { provider: value.provider, subject: value.subject });
+      } else if (['discord', 'battlenet'].includes(action)) {
+        actor = await accounts.signIn({ provider: action, subject: value });
+      } else throw new Error('Unknown operation');
       const account = await accounts.currentAccount(actor);
       if (process.connected) process.send({ id, account });
     } catch (error) {
-      if (process.connected) process.send({ id, denied: error.message === 'Inactive account' });
+      if (process.connected) process.send({ id, denied: error.message === 'Inactive account',
+        conflict: error.message === 'Identity conflict' });
     }
   });
   if (process.connected) process.send({ ready: true });

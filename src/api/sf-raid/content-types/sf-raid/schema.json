@@ -1,0 +1,15 @@
+{
+  "kind": "collectionType",
+  "collectionName": "sf_raids",
+  "info": { "singularName": "sf-raid", "pluralName": "sf-raids", "displayName": "Shadowform raid" },
+  "options": { "draftAndPublish": false },
+  "pluginOptions": { "content-manager": { "visible": false }, "content-type-builder": { "visible": false } },
+  "attributes": {
+    "raidKey": { "type": "string", "unique": true, "required": true, "private": true },
+    "guild": { "type": "relation", "relation": "manyToOne", "target": "api::sf-guild.sf-guild", "private": true },
+    "title": { "type": "string", "required": true, "private": true },
+    "startsAt": { "type": "datetime", "required": true, "private": true },
+    "settings": { "type": "json", "private": true },
+    "signups": { "type": "json", "private": true }
+  }
+}

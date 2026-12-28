@@ -1,0 +1,13 @@
+{
+  "kind":"collectionType",
+  "collectionName":"sf_states",
+  "info":{"singularName":"sf-state","pluralName":"sf-states","displayName":"Private planner state"},
+  "options":{"draftAndPublish":false},
+  "pluginOptions":{"content-manager":{"visible":false},"content-type-builder":{"visible":false}},
+  "attributes":{
+    "stateKey":{"type":"string","private":true,"required":true,"unique":true},
+    "payload":{"type":"json","private":true,"required":true},
+    "expires":{"type":"biginteger","private":true,"required":true}
+  },
+  "indexes":[{"name":"sf_state_key_uq","columns":["state_key"],"type":"unique"},{"name":"sf_state_expiry","columns":["expires"]}]
+}

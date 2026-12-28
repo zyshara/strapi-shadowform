@@ -1,0 +1,104 @@
+{
+  "kind": "collectionType",
+  "collectionName": "sf_characters",
+  "info": {
+    "singularName": "sf-character",
+    "pluralName": "sf-characters",
+    "displayName": "Shadowform character"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {
+    "content-manager": {
+      "visible": false
+    },
+    "content-type-builder": {
+      "visible": false
+    }
+  },
+  "attributes": {
+    "characterKey": {
+      "type": "string",
+      "required": true,
+      "unique": true,
+      "private": true
+    },
+    "blizzardId": {
+      "type": "string",
+      "private": true
+    },
+    "firstName": {
+      "type": "string",
+      "private": true
+    },
+    "lastName": {
+      "type": "string",
+      "private": true
+    },
+    "race": {
+      "type": "string",
+      "private": true
+    },
+    "characterClass": {
+      "type": "string",
+      "private": true
+    },
+    "faction": {
+      "type": "string",
+      "private": true
+    },
+    "region": {
+      "type": "string",
+      "private": true
+    },
+    "ruleset": {
+      "type": "string",
+      "private": true
+    },
+    "gameVersion": {
+      "type": "string",
+      "private": true
+    },
+    "level": {
+      "type": "integer",
+      "required": true,
+      "private": true
+    },
+    "lastSyncedAt": {
+      "type": "datetime",
+      "private": true
+    },
+    "current": {
+      "type": "boolean",
+      "private": true
+    },
+    "account": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::sf-account.sf-account",
+      "private": true
+    },
+    "identity": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::sf-identity.sf-identity",
+      "private": true
+    },
+    "guild": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::sf-guild.sf-guild",
+      "private": true
+    }
+  },
+  "indexes": [
+    {
+      "name": "sf_character_key_uq",
+      "columns": [
+        "character_key"
+      ],
+      "type": "unique"
+    }
+  ]
+}

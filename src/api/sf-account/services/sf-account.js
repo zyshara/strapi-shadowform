@@ -7,9 +7,24 @@ const { randomUUID } = require('node:crypto');
 module.exports = ({ strapi }) => {
   const query = kind => strapi.db.query(`api::sf-${kind}.sf-${kind}`);
   const accounts = query('account');
+  const characters = query('character');
   const identities = query('identity');
   const guilds = query('guild');
+  const raids = query('raid');
   const memberships = query('membership');
+  const kdenKey = 'forever:us:35728';
+  function matches(ownedIds, guild) {
+    if (!/^forever:us:\d+$/.test(guild.guildKey) || !Array.isArray(guild.roster) ||
+        !(Date.parse(guild.syncedAt) >= Date.now() - 3600000)) return new Set();
+    return new Set(guild.roster.filter(c => c.id && ownedIds.has(c.id)).map(c => c.id));
+  }
+  async function verifiedIds(account, guild) {
+    const owned = await characters.findMany({ where: {
+      account: { id: account.id }, identity: { account: { id: account.id }, provider: 'battlenet' },
+      gameVersion: 'forever', region: 'us', current: true, level: 60,
+    }, select: ['blizzardId'] });
+    return matches(new Set(owned.map(c => c.blizzardId)), guild);
+  }
   const owner = key => Boolean(key) && key === process.env.SF_PLANNER_OWNER_ID;
 
   function identityKey(provider, subject) {
@@ -48,10 +63,175 @@ module.exports = ({ strapi }) => {
     account: account.id, provider, providerSubject,
     accountProvider: account.accountKey + ':' + provider,
   } });
+  function accessFor(guild,row) {
+    if (row.guildMaster) return 'Guild Master';
+    if (row.officer) return 'Officer';
+    return guild.leadership?.[row.id]?.editor ? 'Planner Editor' : 'Member';
+  }
+  function capabilities(actor,guild,ids,explicit) {
+    const mine = (guild.roster || []).filter(row=>ids.has(row.id));
+    const canGrant = owner(actor) || mine.some(row=>row.guildMaster);
+    const roles = mine.map(row=>accessFor(guild,row));
+    const edit = canGrant || explicit?.role === 'admin' || roles.includes('Officer') || roles.includes('Planner Editor');
+    return {canGrant,edit,canManage:edit};
+  }
+  async function canPlan(account,guild) {
+    return capabilities(account.accountKey,guild,await verifiedIds(account,guild),await membership(guild,account)).canManage;
+  }
+  const { calendar, raidAction } = require('../../../raid-service')({
+    strapi, raids, guildByKey, active, capabilities, canPlan, membership, matches, characters, kdenKey,
+  });
+  async function permissions(actor, key) {
+    const account = await active(actor);
+    const guild = await guilds.findOne({ where: { guildKey: key } });
+    if (!guild) return null;
+    const ids = await verifiedIds(account, guild);
+    const explicit = await membership(guild, account);
+    if (!ids.size && !owner(actor) && !explicit) return null;
+    return {guild,ids,...capabilities(actor,guild,ids,explicit)};
+  }
+  const branding = require('../../../guild-images')({ strapi, images: query('guild-image'), permissions });
   return {
+    guildImage: branding.image,
+    async setLeadership({actor,key,id,field,enabled}) {
+      if (typeof key !== 'string' || typeof id !== 'string' || !/^\d+$/.test(id) ||
+          !['editor','raidLeader'].includes(field) || typeof enabled !== 'boolean') return false;
+      return strapi.db.transaction(async ({trx})=>{
+        await trx('sf_guilds').where({guild_key:key}).forUpdate().first();
+        const rights = await permissions(actor,key);
+        if (!rights?.edit || !(Date.parse(rights.guild.syncedAt) >= Date.now()-3600000)) return false;
+        const target = rights.guild.roster?.find(c=>c.id===id);
+        if (!target) return false;
+        if (field === 'editor' && (!rights.canGrant || target.guildMaster || target.officer)) return false;
+        const leadership = {...rights.guild.leadership};
+        const row = {...leadership[id],[field]:enabled};
+        if (row.editor || row.raidLeader) leadership[id] = {editor:!!row.editor,raidLeader:!!row.raidLeader};
+        else delete leadership[id];
+        await guilds.update({where:{id:rights.guild.id},data:{leadership}});
+        return true;
+      });
+    },
+    async foreverGuilds() {
+      const rows = await guilds.findMany({where:{guildKey:{ $startsWith:'forever:us:' }},select:['name','guildKey']});
+      return rows.map(g=>({name:g.name,key:g.guildKey}));
+    },
+    async storeRoster({key,name,roster}, actor) {
+      if (!/^forever:us:[1-9][0-9]*$/.test(key) || !Array.isArray(roster) || !name || name.length>80) return {saved:false};
+      if (actor !== undefined) await requireOwner(actor);
+      return strapi.db.transaction(async ({trx})=>{
+        await trx('sf_guilds').where({guild_key:key}).forUpdate().first();
+        const existing = await guilds.findOne({where:{guildKey:key}});
+        if (!existing && actor === undefined && key !== kdenKey) return {saved:false};
+        const data = {roster,name,syncedAt:new Date().toISOString()};
+        if (existing) {
+          const ids = new Set(roster.map(c=>c.id));
+          data.leadership = Object.fromEntries(Object.entries(existing.leadership || {}).filter(([id])=>ids.has(id)));
+          await guilds.update({where:{id:existing.id},data});
+        } else await guilds.create({data:{...data,guildKey:key}});
+        return {saved:true,key};
+      });
+    },
+    async syncKden(roster) {
+      await this.storeRoster({key:kdenKey,name:'KDEN',roster});
+      return { count: roster.length };
+    },
+    async guildPage(actor, key = kdenKey) {
+      const rights = await permissions(actor, key);
+      if (!rights) return { available: false };
+      const { guild, ids, canManage, edit: canBrand } = rights;
+      const art = await branding.flags([key]);
+      const siteOwner = process.env.SF_PLANNER_OWNER_ID && await accounts.findOne({
+        where:{accountKey:process.env.SF_PLANNER_OWNER_ID,blocked:false},select:['id']
+      });
+      const siteIds = siteOwner ? await verifiedIds(siteOwner,guild) : new Set();
+      const history = canManage ? [] : await raids.findMany({
+        select: ['title','startsAt','settings'],
+        where: { guild: { id:guild.id }, startsAt: { $lte:new Date().toISOString(),
+          $gt:new Date(Date.now() - 30 * 86400000).toISOString() } },
+        orderBy: { startsAt:'desc' },
+      });
+      return { available: true, key, name: guild.name, canManage, canBrand, canGrant:rights.canGrant,
+        history: history.filter(r => !r.settings?.cancelled && ['Guild-only','Public','PUG-friendly'].includes(r.settings?.visibility))
+          .map(({title,startsAt}) => ({title,startsAt})),
+        banner: art.has(key + ':banner'), icon: art.has(key + ':icon'), syncedAt: guild.syncedAt, members: (guild.roster || []).map(c => ({
+        ...(canBrand || ids.has(c.id) ? { id: c.id } : {}),
+        ...(canBrand ? {editor:!!guild.leadership?.[c.id]?.editor} : {}),
+        siteAdmin:siteIds.has(c.id),
+        inferred: c.guildMaster ? 'Guild Master' : c.officer ? 'Officer' : 'Member',
+        raidLeader: Boolean(guild.leadership?.[c.id]?.raidLeader),
+        name: c.name, characterClass: c.characterClass, mine: ids.has(c.id),
+      })) };
+    },
+    raidAction,
+    async ownsIdentity(actor, { provider, subject }) {
+      const account = await active(actor);
+      return Boolean(await identities.findOne({ where: {
+        account: { id: account.id }, providerSubject: identityKey(provider, subject),
+      } }));
+    },
+    async syncForever(actor, subject, rows) {
+      return strapi.db.transaction(async ({ trx }) => {
+        const account = await active(actor);
+        await trx('sf_accounts').where({ id: account.id }).forUpdate().first();
+        const identity = await identities.findOne({ where: {
+          account: { id: account.id }, providerSubject: identityKey('battlenet', subject),
+        } });
+        if (!identity) throw new Error('Inactive account');
+        const scope = { gameVersion: 'forever', region: 'us' };
+        const previous = await characters.findMany({ where: { ...scope, identity: { id: identity.id } } });
+        const seen = new Set();
+        const lastSyncedAt = new Date().toISOString();
+        for (const row of rows) {
+          if (row.level !== 60) continue;
+          const { firstName, lastName, blizzardId, race, characterClass, faction, ruleset } = row;
+          if (!firstName) throw new Error('Missing character name');
+          const key = blizzardId ? 'id:' + blizzardId : 'name:' + JSON.stringify([firstName, lastName]).toLowerCase();
+          const characterKey = [actor, identity.id, scope.gameVersion, scope.region, key].join(':');
+          if (seen.has(characterKey)) continue;
+          seen.add(characterKey);
+          const data = { ...scope, characterKey, firstName, lastName, blizzardId, race, characterClass,
+            faction, ruleset, level: 60, lastSyncedAt, current: true };
+          const existing = previous.find(c => c.characterKey === characterKey);
+          if (existing) await characters.update({ where: { id: existing.id }, data });
+          else await characters.create({ data: { ...data, account: account.id, identity: identity.id } });
+        }
+        for (const c of previous) {
+          if (c.current && !seen.has(c.characterKey)) {
+            await characters.update({ where: { id: c.id }, data: { current: false } });
+          }
+        }
+      });
+    },
     async currentAccount(actor) {
       const account = await active(actor);
-      return { id: account.accountKey, plannerOwner: owner(account.accountKey) };
+      const links = await identities.findMany({ where: { account: { id: account.id } }, select: ['provider'] });
+      const roster = await characters.findMany({
+        where: { account: { id: account.id }, identity: { account: { id: account.id }, provider: 'battlenet' },
+          gameVersion: 'forever', region: 'us', current: true, level: 60 },
+        select: ['blizzardId', 'firstName', 'lastName', 'level', 'race', 'characterClass', 'faction', 'ruleset', 'lastSyncedAt'],
+        orderBy: { firstName: 'asc' },
+      });
+      const joined = await memberships.findMany({ where: { account: { id: account.id } },
+        populate: { guild: { select: ['guildKey', 'name'] } } });
+      const registered = new Map();
+      for (const { guild } of joined) if (guild) registered.set(guild.guildKey, guild);
+      const owned = new Set(roster.map(c => c.blizzardId).filter(Boolean));
+      if (owned.size) {
+        const synced = await guilds.findMany({ where: { guildKey: { $startsWith: 'forever:us:' } } });
+        for (const guild of synced) {
+          const ids = matches(owned, guild);
+          if (ids.size) registered.set(guild.guildKey, { ...guild, ids: [...ids] });
+        }
+      }
+      const art = await branding.flags([...registered.keys()]);
+      const myGuilds = [...registered.values()].map(g => ({
+        ...(art.has(g.guildKey + ':icon') ? { icon: true } : {}),
+        key: g.guildKey, canManage: capabilities(actor,g,new Set(g.ids || []),joined.find(m=>m.guild?.guildKey===g.guildKey)).canManage,
+        name: g.name, kden: g.guildKey === kdenKey, characterIds: g.ids || [],
+      })).sort((a,b) => a.name.localeCompare(b.name));
+      return { ...(owner(actor) ? {directory:await this.foreverGuilds()} : {}), id: account.accountKey, plannerOwner: owner(account.accountKey), characters: roster, guilds: myGuilds,
+        events: await calendar(account, roster), templates: require('../../../raid-policy').templates,
+        providers: links.map(link => link.provider).sort() };
     },
     async signIn({ provider, subject }) {
       const providerSubject = identityKey(provider, subject);
@@ -107,7 +287,15 @@ module.exports = ({ strapi }) => {
     async role(actor, guildKey) {
       const account = await active(actor);
       const guild = await guildByKey(guildKey);
-      return owner(actor) ? 'owner' : (await membership(guild, account))?.role ?? null;
+      if (owner(actor)) return 'owner';
+      const explicit = await membership(guild, account);
+      const ids = await verifiedIds(account,guild);
+      const caps = capabilities(actor,guild,ids,explicit);
+      if (caps.canGrant) return 'guildMaster';
+      if (caps.edit) return 'admin';
+
+      if (explicit) return explicit.role;
+      return ids.size ? 'member' : null;
     },
     async admitMember(actor, guildKey, target) {
       return strapi.db.transaction(async ({ trx }) => {

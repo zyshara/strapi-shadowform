@@ -1,5 +1,65 @@
 # CMS change notes
 
+## Phase 3B
+
+Introduced disabled-by-default planner transport, persistent state and a separate snapshot migration script. Test runs default to temporary SQLite. SF_TEST_PG=1 selects a dedicated password-protected PostgreSQL test cluster on IPv4 loopback, with SF_TEST_PORT and SF_TEST_PASSWORD. The test creates a database named with its process ID. Use a disposable cluster. Supplying SF_TEST_SNAPSHOT runs migration checks instead of fixtures. The production connection variable is excluded from tests.
+
+## Guild permissions
+
+The local service resolves permissions from the active account, verified current level 60 characters and a guild roster less than one hour old. Guild ranks 0 and 1 inherit editor access. Only the planner owner and verified guild master can grant editor access to other members. The private leadership JSON stores independent editor and raidLeader flags per Blizzard character. The latter is cosmetic. Grants are removed when a character disappears on a successful sync. Existing explicit memberships for legacy guilds remain supported.
+
+## Upcoming raid management
+
+The local raid service delegates compose, manual, remove and cancel to src/raid-management.js after checking manager permissions, the revision and the guild transaction lock. Slots are one-based in groups of five. Placement changes rotate confirmation tickets, while group-only changes preserve them. Cancellation keeps the record and excludes it from weekly placement checks. Officer notes stay in settings and are sent only to managers. Manual entries use name matching and do not verify account ownership.
+
+## Guild admin panel
+
+The guild admin page at /guilds/:slug/admin allows planner owner, explicit guild admins and verified rank-zero guild masters to edit guild images. Guild master matching requires a current imported level 60 character and fresh Blizzard roster. This grants no scheduling or account permissions. Only guild viewers may fetch the images. The private sf-guild-image model holds center-cropped WebP images in local storage. The original file is discarded. Input limit is 5 MiB and 25 megapixels.
+
+## Signup specs
+
+Primary and flex signup choices use Tank, Healer and DPS. The CMS raid policy supplies and validates the three Forever talent trees for each class. Role selection remains independent of tree choice.
+
+## Weekly raid placements
+
+Officers place Available or Late signups in their primary or flex role, or on the bench. Seat reservations count against tank, healer and combined DPS limits before player confirmation. Only the signer may confirm the current placement. Bench is officer-only and requires explicit promotion. One placement per account, guild, template and NA reset week (Tuesday 07:00 America/Los_Angeles, Blizzard article 24320506). Multiple availability signups remain visible. Release a placement before moving runs. A past bench does not consume a seat.
+
+## Guild directory and scheduling
+
+Guilds lists memberships and links to individual guild composition, roster and raid pages. KDEN keeps /guilds/kden and other guilds use their encoded keys. The dashboard links to overviews. Character pages omit sync timestamps. Raid titles are required, all starts use server time, signup offsets combine days and minutes (default 0 days and 60 minutes), and attendance is always on.
+
+## Raid scheduling and attendance
+
+My Dashboard lists visible future events and open signups per membership. Owners and admins schedule single events at /raids/new. The start defaults to Pacific/Honolulu input. Store UTC and show America/Chicago server time alongside browser local time. Default to guild-only, automatic confirmation, a 60-minute cutoff and attendance on. Public and PUG-friendly guests need imported US PvP Alliance characters. Guests require approval on PUG-friendly events. Invite-only uses full imported names. Available and Late use capacity in confirmation order. Bench is automatic. Composition counts are targets. Managers can mark attendance for 30 days from start. No recurrence or Discord event integration.
+
+## Personal dashboard
+
+My guilds combines explicit memberships and fresh US Forever roster matches by character ID, deduplicated by guild key. Owner access alone does not imply membership. The dashboard shows character levels inline. Class composition stays on the guild page. KDEN remains the only configured guild detail route.
+
+## Per-raid signups
+
+The member planner at /guilds/kden shows scheduling controls to owners and explicit admins. Events use Pacific wall time stored in UTC. Each verified member can sign up one of their matching characters per event, edit or withdraw before start. The private sf-raid record stores the required role and spec plus an optional complete flex pair per signup. Specs are free text. Guild rank and roster-wide role assignments have been removed. No PUG enrollment yet.
+
+## Planner dashboard and roster roles
+
+The server-rendered local planner uses /dashboard, /guilds/kden, /guilds/kden/roster and /settings. The owner and explicit guild admins can assign a raid role per Blizzard character ID through POST /guilds/kden/role. The worker checks the session actor and current roster. Guild raidRoles survive snapshot replacement and never grant account permissions. This pilot has no production routes or raid scheduling yet.
+
+## KDEN roster
+
+The local pilot checks Forever US guild 35728 (KDEN, PvP Alliance) on startup and every 30 minutes while running. Only complete matching responses replace the private level 60 snapshot on sf-guild. The KDEN roster page is restricted to owners, explicit members and verified players. Imported current level 60 character IDs grant member access dynamically for snapshots up to one hour old. Guild rank grants no privileges. Explicit roles and raid eligibility remain separate.
+
+## Persistent level 60 characters
+
+The local US Forever import saves every level 60 character automatically. There is no main designation. Express requests wow.profile separately, verifies the linked Battle.net subject and sends filtered rows to the private worker. Strapi rechecks ownership and level, then updates sf-character records transactionally by account, identity, version, region and Blizzard ID (normalized name fallback). Missing characters become inactive on successful refresh. Guild membership remains unchanged.
+
+## Forever character preview
+
+The local verifyBattleNet worker operation checks an active account against its linked Battle.net subject. It cannot create or attach identities.
+
+## Local Battle.net linking
+
+The private worker supports both login providers and explicit linking to an active account. It returns linked provider names and reports conflicts without merging accounts.
+
 ## 2026-12-27 — Local account worker
 
 The web pilot launches `scripts/local-account-worker.js` as a child with development SQLite. It only accepts Discord sign-in and current-account checks over the parent process channel. No public API or deployment settings changed.
