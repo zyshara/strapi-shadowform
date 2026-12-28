@@ -413,6 +413,25 @@ async function run() {
     const guildTicket=(await viewRun()).signups[0].ticket;
     assert.equal((await act(player.id,'confirm',{key:run.key,ticket:guildTicket})).saved,true);
     assert.equal((await viewRun()).signups[0].placement,'Confirmed');
+    const endRaid = settings=>dbRaids.update({where:{raidKey:run.key},data:{
+      startsAt:new Date(Date.now()-60000).toISOString(),settings,
+    }});
+    const archived = (await dbRaids.findOne({where:{raidKey:run.key}})).settings;
+    await endRaid(archived);
+    const readOnly=await viewRun();
+    assert.equal(readOnly.past,true);
+    assert.equal(readOnly.manager,false);
+    assert.equal(readOnly.signups.length,1);
+    for (const k of ['revision','officerNotes','invites']) assert(!(k in readOnly));
+    for (const k of ['actor','ticket','id','otherRuns']) assert(!(k in readOnly.signups[0]));
+    for (const action of ['edit','roster','attendance','place','withdraw','cancel']) {
+      assert.equal((await act(player.id,action,{...assignment,mark:'Present'})).saved,false);
+    }
+    await endRaid({...archived,visibility:'Invite-only'});
+    assert.equal(await viewRun(),undefined);
+    await endRaid({...archived,cancelled:true});
+    assert.equal(await viewRun(),undefined);
+    await endRaid(archived);
     const sessionCheck=(op)=>dispatch(app,owner,'state',{op,key:'k'.repeat(43),kind:'session',data:{actor:joined.id,until:Date.now()+60000}});
     assert.equal(await sessionCheck('set'),true);
     assert.equal((await sessionCheck('get')).actor,joined.id);

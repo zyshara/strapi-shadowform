@@ -28,7 +28,19 @@ module.exports = ({ strapi, raids, guildByKey, active, capabilities, canPlan, me
       const choices = policy.eligibility(cfg, chars, ids, explicit);
       const signed = event.signups.some(r => r.actor === account.accountKey);
       const past = Date.parse(event.startsAt) <= Date.now();
-      if (past && !manager) continue;
+      if (past && !manager) {
+        if ((!ids.size && !explicit) || cfg.cancelled ||
+            !['Guild-only','Public','PUG-friendly'].includes(cfg.visibility)) continue;
+        // History carries only display fields, never management or signup credentials.
+        result.push({
+          guildKey:guild.guildKey, guildName:guild.name, key:event.raidKey, title:event.title,
+          startsAt:event.startsAt, past:true, open:false, manager:false, attendance:true,
+          visibility:cfg.visibility, description:cfg.description, template:policy.templates[cfg.template],
+          choices:[], signups:event.signups.map(({name,characterClass,group,slot,msRole,duty,role,spec,attended}) =>
+            ({name,characterClass,group,slot,msRole,duty,role,spec,attended})),
+        });
+        continue;
+      }
       if (!manager && !signed && !choices.length && !['Public','PUG-friendly'].includes(cfg.visibility)) continue;
       const close = closes(event, cfg);
       const siblings = events.filter(other => policy.samePool(event, other));

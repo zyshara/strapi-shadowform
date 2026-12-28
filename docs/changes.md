@@ -77,3 +77,4 @@ Strapi schema synchronization can remove stored data on startup. A backup is par
 ## December 28, 2026 · Phase 4
 
 Strapi validates Battle.net IDs against fresh KDEN and CUZZOS rosters, creates accounts transactionally, and rechecks eligibility on session reads and protected operations. The owner bypasses guild membership checks.
+Guild members can read attendance for non-cancelled guild, public and PUG raids in the last 30 days. Member history omits private fields and all management controls.
