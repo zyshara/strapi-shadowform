@@ -1,5 +1,9 @@
 # CMS change notes
 
+## Individual raid publication
+
+Added private weekly drafts, character signups, per-run publication, configurable durations and confirmation deadlines, declines and cross-guild overlap checks. Deploy the CMS before the web tenant.
+
 ## Phase 3B
 
 Introduced disabled-by-default planner transport, persistent state and a separate snapshot migration script. Test runs default to temporary SQLite. SF_TEST_PG=1 selects a dedicated password-protected PostgreSQL test cluster on IPv4 loopback, with SF_TEST_PORT and SF_TEST_PASSWORD. The test creates a database named with its process ID. Use a disposable cluster. Supplying SF_TEST_SNAPSHOT runs migration checks instead of fixtures. The production connection variable is excluded from tests.

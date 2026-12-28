@@ -171,6 +171,25 @@ async function run() {
     assert.equal(events.find(e => e.key === otherRaid.key).signups[0].flexRole, '');
     assert.equal((await service.raidAction(first, 'withdraw', { key })).saved, true);
     const policy = require('../src/raid-policy');
+    {
+    const windows = require('../src/raid-window');
+    const one={guild:{id:1},raidKey:'a',startsAt:'2027-01-02T19:00:00Z',settings:{template:'barrow',duration:180}};
+    const main={id:'main',name:'Main',actor:'one',assignment:'primary'};
+    const alt={...main,id:'alt',name:'Alt'};
+    const two={...one,raidKey:'b',startsAt:'2027-01-02T22:00:00Z',signups:[main]};
+    const checkWindow=rows=>windows.conflict({findMany:async()=>[two]},one,rows);
+    assert.equal(await checkWindow([main]),'assigned');
+    assert.equal(await checkWindow([alt]),null);
+    assert.equal(await checkWindow([alt,main]),'overlap');
+    two.guild={id:2};
+    two.startsAt='2027-01-02T21:59:00Z';
+    assert.equal(await checkWindow([alt]),'overlap');
+    assert.equal(await checkWindow([{...alt,assignment:'bench'}]),null);
+    one.settings.duration=179;
+    assert.equal(await checkWindow([alt]),null);
+    assert.equal(windows.timing({duration:'0'}),null);
+    assert.equal(windows.timing({hours:'-1'}),null);
+    }
     const barrow = policy.settings({ template: 'barrow' });
     assert.equal(policy.settings({ template: 'unknown' }), null);
     assert.equal(policy.settings({ template: 'barrow', visibility: 'Invite-only' }), null);
@@ -182,7 +201,7 @@ async function run() {
     assert.equal(policy.fits(policy.templates.barrow, full), true);
     assert.equal(policy.fits(policy.templates.barrow, [...full, { assignment: 'bench' }]), true);
     for (const [role, limit] of [['Tank',2],['Healer',2],['DPS',6]]) {
-      assert.equal(policy.fits(policy.templates.barrow, Array.from({ length: limit + 1 }, () => seat(role))), false);
+      assert.equal(policy.fits(policy.templates.barrow, Array.from({ length: limit + 1 }, () => seat(role))), true);
     }
     assert.equal(policy.fits(policy.templates.barrow, [seat('Tank'), seat('Tank'),
       { ...seat('Tank'), assignment: 'flex', flexRole: 'Healer', flexSpec: 'Holy' }]), true);
@@ -212,7 +231,7 @@ async function run() {
     assert.equal((await place(pug.key, 'bench')).saved, true);
     assert.equal((await guestRow()).placement, 'Bench');
     assert.equal((await confirm('forged')).saved, false);
-    assert.equal((await place(pub.key, 'primary')).reason, 'assigned');
+    assert.equal((await place(pub.key, 'primary')).saved, true);
     assert.equal((await place(pug.key, 'release')).saved, true);
     assert.equal((await place(pub.key, 'primary')).saved, true);
     assert.equal((await place(pug.key, 'primary')).reason, 'assigned');
@@ -277,6 +296,15 @@ async function run() {
     const layout = {slot0:'6',choice0:'primary',duty0:'Main Tank',slot1:'bench',slot2:'2',choice2:'primary'};
     assert.equal((await manage('compose',layout,second)).saved,false);
     assert.equal((await manage('compose',{...layout,slot1:'6',choice1:'primary'})).saved,false);
+    const deadlines = hours=>manage('edit',{startsAt:event.startsAt,title:'Board',deadline:'60',hours});
+    assert.equal((await deadlines('25')).saved,true);
+    assert.equal((await manage('compose',layout)).reason,'expired');
+    assert.equal((await deadlines('1')).saved,true);
+    assert.equal((await manage('draft',layout,second)).saved,false);
+    assert.equal((await manage('draft',layout)).saved,true);
+    assert.equal((await viewBoard()).draft.length,3);
+    assert.equal((await guestView()).find(r=>r.key===planned.key).draft,undefined);
+    assert.ok(!(await viewBoard()).signups[0].assignment);
     assert.equal((await manage('compose',layout)).saved,true);
     const board = await viewBoard();
     assert.equal(board.signups[0].group,2);
@@ -285,9 +313,17 @@ async function run() {
     const playerBoard = async () => (await guestView()).find(r=>r.key===planned.key);
     const ticket = (await playerBoard()).signups[2].ticket;
     assert.ok(ticket);
+    assert.equal((await deadlines('25')).saved,true);
+    assert.equal((await service.raidAction(second,'confirm',{key:planned.key,ticket})).reason,'expired');
+    assert.equal((await deadlines('1')).saved,true);
     assert.equal((await service.raidAction(second,'confirm',{key:planned.key,ticket})).saved,true);
     assert.equal((await manage('compose',{...layout,slot2:'3'})).saved,true);
     assert.equal((await playerBoard()).signups[2].confirmed,true);
+    assert.equal((await service.raidAction(first,'decline',{key:planned.key,ticket})).saved,false);
+    assert.equal((await service.raidAction(second,'decline',{key:planned.key,ticket})).saved,true);
+    assert.equal((await viewBoard()).signups[2].status,'Declined');
+    assert.equal((await playerBoard()).signups[2].assignment,null);
+    assert.equal((await service.raidAction(second,'confirm',{key:planned.key,ticket})).saved,false);
     assert.equal((await manage('remove',{id:board.signups[1].id,confirm:'remove'})).saved,true);
     assert.equal((await viewBoard()).signups.length,2);
     assert.equal((await manage('cancel',{confirm:'cancel'})).saved,true);

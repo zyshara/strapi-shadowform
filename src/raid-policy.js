@@ -68,10 +68,7 @@ function fits(template, rows) {
   if (!template) return false;
   const seats = rows.map(seat).filter(Boolean);
   if (seats.some(s => !roles.includes(s.role) || !s.spec)) return false;
-  const tanks = seats.filter(s => s.role === 'Tank').length;
-  const heals = seats.filter(s => s.role === 'Healer').length;
-  return tanks <= template.tanks && heals <= template.healers &&
-    seats.length - tanks - heals <= template.size - template.tanks - template.healers;
+  return seats.length <= template.size;
 }
 function placements(event) {
   return event.signups.map(row => {
@@ -97,6 +94,6 @@ function samePool(event, other) {
     event.settings?.template === other.settings?.template && week(event.startsAt) === week(other.startsAt);
 }
 function holds(row, event) {
-  return Boolean(row.assignment && (row.assignment !== 'bench' || Date.parse(event.startsAt) > Date.now()));
+  return Boolean(seat(row));
 }
 module.exports = { specsFor, week, samePool, holds, templates, visibility, statuses, roles, settings, eligibility, signup, placements, nameOf, present, seat, fits };

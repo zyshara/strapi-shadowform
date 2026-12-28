@@ -1,6 +1,7 @@
 'use strict';
 const { randomUUID } = require('node:crypto');
 const policy = require('./raid-policy');
+const windowPolicy = require('./raid-window');
 const denied = {saved:false};
 const normalize = name => name.trim().replace(/\s+/g,' ').toLowerCase();
 
@@ -31,7 +32,8 @@ async function manage({action,input,event,signups,raids}) {
     const index = signups.findIndex(s=>s.id === input.id);
     if (index < 0 || input.confirm !== 'remove') return denied;
     signups.splice(index,1);
-  } else if (action === 'compose') {
+    if(settings.draft)settings.draft=settings.draft.filter(s=>s.id!==input.id);
+  } else if (action === 'compose' || action === 'draft') {
     const occupied = new Set(), duties = new Set();
     for (const [i,row] of signups.entries()) {
       const position = input['slot'+i], choice = input['choice'+i];
@@ -56,15 +58,19 @@ async function manage({action,input,event,signups,raids}) {
       row.duty = duty;
     }
     if (!policy.fits(template,signups)) return {saved:false,reason:'capacity'};
-    const start = Date.parse(event.startsAt);
-    const runs = await raids.findMany({where:{guild:{id:event.guild.id},startsAt:{
-      $gt:new Date(start-8*86400000).toISOString(),$lt:new Date(start+8*86400000).toISOString()}},populate:{guild:true}});
-    const placed = signups.filter(s=>s.assignment);
-    if (runs.some(r=>policy.samePool(event,r) && r.signups.some(s=>policy.holds(s,r) &&
-        placed.some(p=>p.actor === s.actor || normalize(p.name) === normalize(s.name)))))
-      return {saved:false,reason:'assigned'};
+    if (action === 'draft') {
+      const draft=signups.filter(s=>s.assignment).map(({id,slot,assignment,duty})=>({id,slot,assignment,duty}));
+      const updated=await raids.update({where:{id:event.id},data:{settings:{...settings,draft}}});
+      return {saved:true,key:event.raidKey,revision:new Date(updated.updatedAt).toISOString()};
+    }
+    const reason = await windowPolicy.conflict(raids,event,signups);
+    if(reason) return {saved:false,reason};
+    if(Date.now()>=windowPolicy.due(event) && signups.some((s,i)=>policy.seat(s)&&!s.manual&&s.assignment!==event.signups[i].assignment))
+      return {saved:false,reason:'expired'};
+    settings.draft=null;
+    settings.published=true;
   } else return denied;
-  await raids.update({where:{id:event.id},data:{signups}});
+  await raids.update({where:{id:event.id},data:{signups,settings}});
   return {saved:true,key:event.raidKey};
 }
 module.exports = {manage,notes};
