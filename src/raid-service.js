@@ -3,6 +3,7 @@ const { randomUUID } = require('node:crypto');
 const policy = require('./raid-policy');
 const management = require('./raid-management');
 const windows = require('./raid-window');
+const audit = require('./raid-audit');
 const legacy = { visibility: 'Guild-only', attendance: true, minutes: 0 };
 const denied = { saved: false };
 const closes = (event, cfg) => Date.parse(event.startsAt) - cfg.minutes * 60000;
@@ -44,8 +45,9 @@ module.exports = ({ strapi, raids, guildByKey, active, capabilities, canPlan, me
           guildKey:guild.guildKey, guildName:guild.name, key:event.raidKey, title:event.title,
           startsAt:event.startsAt, past:true, open:false, manager:false, attendance:true,
           visibility:cfg.visibility, description:cfg.description, template:policy.templates[cfg.template],
-          choices:[], signups:event.signups.map(({name,characterClass,group,slot,msRole,duty,role,spec,attended}) =>
-            ({name,characterClass,group,slot,msRole,duty,role,spec,attended})),
+          duration:cfg.duration || 180,
+          choices:[], signups:policy.placements(event).map(({actor,id,name,characterClass,group,slot,msRole,duty,role,spec,attended,assigned}) =>
+            ({name,characterClass,group,slot,msRole,duty,role,spec,attended,assigned,mine:actor === account.accountKey || ids.has(id)})),
         });
         continue;
       }
@@ -68,13 +70,13 @@ module.exports = ({ strapi, raids, guildByKey, active, capabilities, canPlan, me
         confirmMinutes:cfg.confirmMinutes ?? (cfg.hours ?? 0)*60,
         confirmBy:new Date(windows.due(event)).toISOString(),
         visibility: cfg.visibility, templateKey: cfg.template, attendance: true, manager,
-        ...(manager ? { pool:policy.week(event.startsAt),draft:cfg.draft,published:cfg.published || event.signups.some(s=>s.assignment),officerNotes:cfg.officerNotes, invites: cfg.guests || [], revision: new Date(event.updatedAt).toISOString() } : {}),
+        ...(manager ? { audit:(cfg.audit || []).map(({actor,...entry})=>entry), pool:policy.week(event.startsAt),draft:cfg.draft,published:cfg.published || event.signups.some(s=>s.assignment),officerNotes:cfg.officerNotes, invites: cfg.guests || [], revision: new Date(event.updatedAt).toISOString() } : {}),
         template: policy.templates[cfg.template], choices: choices.map(c => ({
           id: c.blizzardId, name: policy.nameOf(c), specs: policy.specsFor(c),
         })),
         signups: policy.placements(event).map(({ actor, id, ticket, ...row }) => ({
           ...row, ...(manager && !preview ? {link:groups.get(actor) || groups.set(actor,groups.size+1).get(actor)} : {}), ...(manager || actor === account.accountKey ? { otherRuns: otherRuns(actor) } : {}),
-          mine: actor === account.accountKey, ...(manager || actor === account.accountKey ? { id } : {}),
+          mine: actor === account.accountKey || (past && ids.has(id)), ...(manager || actor === account.accountKey ? { id } : {}),
           ...(actor === account.accountKey && ticket ? { ticket } : {}),
         })),
       });
@@ -84,6 +86,15 @@ module.exports = ({ strapi, raids, guildByKey, active, capabilities, canPlan, me
 
   async function raidAction(actor, action, input) {
     const account = await active(actor);
+    async function audited(event,data) {
+      const chars=await characters.findMany({where:{account:{id:account.id},current:true,level:60},orderBy:{id:'asc'}});
+      const profile=[...(data.signups || []),...(event.signups || [])].find(s=>
+        s.actor===actor && (input.id ? s.id===input.id : input.ticket ? s.ticket===input.ticket : true));
+      const member=chars.find(c=>event.guild?.roster?.some(r=>r.id===c.blizzardId));
+      const who=profile?.name || (member && policy.nameOf(member)) || 'Planner account';
+      data.settings=audit.record(event,data,action,who,actor);
+      return data;
+    }
     if (action === 'create') {
       const key = input.guildKey || kdenKey;
       if (typeof key !== 'string') return denied;
@@ -98,8 +109,8 @@ module.exports = ({ strapi, raids, guildByKey, active, capabilities, canPlan, me
           !input.title.trim() || input.title.length > 80) return denied;
       if (closes(input, cfg) <= Date.now()) return { saved: false, reason: 'deadline' };
       const raidKey = randomUUID();
-      await raids.create({ data: { raidKey, guild: guild.id, settings: {...cfg,...notes,...timing}, startsAt: input.startsAt,
-        title: input.title.trim(), signups: [] } });
+      await raids.create({ data: await audited({guild}, { raidKey, guild: guild.id, settings: {...cfg,...notes,...timing}, startsAt: input.startsAt,
+        title: input.title.trim(), signups: [] }) });
       return { saved: true, key: raidKey };
     }
     if (typeof input.key !== 'string') return denied;
@@ -111,6 +122,8 @@ module.exports = ({ strapi, raids, guildByKey, active, capabilities, canPlan, me
       await trx('sf_guilds').where({ id: target.guild.id }).forUpdate().first();
       const event = await raids.findOne({ where: { raidKey: input.key }, populate: { guild: true } });
       if (!event?.guild) return denied;
+      const original = structuredClone(event);
+      const save = async ({where,data}) => raids.update({where,data:await audited(original,data)});
       const cfg = event.settings || legacy;
       const past = Date.parse(event.startsAt) <= Date.now();
       const signups = event.signups.map(row => ({ ...row }));
@@ -118,7 +131,7 @@ module.exports = ({ strapi, raids, guildByKey, active, capabilities, canPlan, me
       if (['draft','compose','manual','remove','cancel'].includes(action)) {
         if (past || (!await canPlan(account,event.guild))) return denied;
         if (input.revision !== new Date(event.updatedAt).toISOString()) return {saved:false,reason:'stale'};
-        return management.manage({action,input,event,signups,raids,characters,matches});
+        return management.manage({action,input,event,signups,raids,characters,matches,save});
       }
       if (action === 'edit') {
         if (!await canPlan(account,event.guild)) return denied;
@@ -144,7 +157,7 @@ module.exports = ({ strapi, raids, guildByKey, active, capabilities, canPlan, me
             row.ticket = randomUUID();
           }
         }
-        await raids.update({ where:{ id:event.id }, data:{ title:input.title.trim(), startsAt:input.startsAt, settings, signups } });
+        await save({ where:{ id:event.id }, data:{ title:input.title.trim(), startsAt:input.startsAt, settings, signups } });
         return { saved:true, key:event.raidKey };
       }
       if (action === 'roster') {
@@ -165,10 +178,20 @@ module.exports = ({ strapi, raids, guildByKey, active, capabilities, canPlan, me
           row.slot = slot;
           row.group = slot ? Math.ceil(slot/5) : null;
         }
-        await raids.update({ where:{ id:event.id }, data:{ signups } });
+        await save({ where:{ id:event.id }, data:{ signups } });
         return { saved:true, key:event.raidKey };
       }
-      if (action === 'place' || action === 'attendance') {
+      if (action === 'confirm-player') {
+        if (past || !await canPlan(account,event.guild)) return denied;
+        if (input.revision !== new Date(event.updatedAt).toISOString()) return {saved:false,reason:'stale'};
+        const row=signups.find(s=>s.id===input.id);
+        if (!row || !policy.seat(row) || row.confirmed || row.actor===actor) return denied;
+        if (Date.now()>=windows.due(event)) return {saved:false,reason:'expired'};
+        if (!policy.fits(policy.templates[cfg.template],signups)) return {saved:false,reason:'capacity'};
+        const reason=await windows.conflict(raids,event,signups);
+        if (reason) return {saved:false,reason};
+        row.confirmed=true;
+      } else if (action === 'place' || action === 'attendance') {
         if (!await canPlan(account,event.guild)) return denied;
         const row = signups.find(r => r.id === input.id);
         if (!row) return denied;
@@ -227,7 +250,7 @@ module.exports = ({ strapi, raids, guildByKey, active, capabilities, canPlan, me
           input.id || event.signups.find(s=>s.actor===actor)?.id;
         cfg.draft=cfg.draft.filter(s=>s.id!==affected);
       }
-      await raids.update({ where: { id: event.id }, data: { signups,settings:cfg } });
+      await save({ where: { id: event.id }, data: { signups,settings:cfg } });
       return { saved: true, key: event.raidKey };
     });
   }

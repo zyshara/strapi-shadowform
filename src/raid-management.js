@@ -46,13 +46,13 @@ async function invitees({input,event,signups,characters,matches,publish}) {
   return null;
 }
 
-async function manage({action,input,event,signups,raids,characters,matches}) {
+async function manage({action,input,event,signups,raids,characters,matches,save}) {
   const settings = event.settings;
   const template = policy.templates[settings?.template];
   if (!template) return denied;
   if (action === 'cancel') {
     if (input.confirm !== 'cancel') return denied;
-    await raids.update({where:{id:event.id},data:{settings:{...settings,cancelled:true}}});
+    await save({where:{id:event.id},data:{settings:{...settings,cancelled:true}}});
     return {saved:true,key:event.raidKey};
   }
   if (action === 'manual') {
@@ -110,7 +110,7 @@ async function manage({action,input,event,signups,raids,characters,matches}) {
     settings.draft=null;
     settings.published=true;
   } else return denied;
-  await raids.update({where:{id:event.id},data:{signups,settings}});
+  await save({where:{id:event.id},data:{signups,settings}});
   return {saved:true,key:event.raidKey};
 }
 module.exports = {manage,notes};

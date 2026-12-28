@@ -1,5 +1,9 @@
 # CMS change notes
 
+## Raid history and delegated confirmations
+
+Record changes from release onward. Managers can confirm for other seated players before the deadline. No schema migration.
+
 ## Guild raid picker and invitations
 
 Managers can open scheduled rosters by instance and reset week, browse the guild alongside signups, and privately propose unsigned members. Only published seats request confirmation.

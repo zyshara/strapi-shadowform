@@ -81,3 +81,7 @@ Schedule forms submit three offsets. Express validates and converts them to inte
 ### Guild planner and unsigned characters
 
 The guild planner route groups active runs by guild, template and reset week. Its roster comes from the same guild as the selected raid. Proposed members travel separately from indexed signup fields and live only in the private settings draft. The CMS rechecks the current guild roster, submitted class spec, invitation list and authenticated manager. Publication resolves the current Battle.net character owner on the server, checks overlaps, then creates an Invited row with a normal confirmation ticket for a seat. A bench placement has no ticket. Unlinked characters block publication until linked or removed. No account identifiers are accepted from the planner.
+
+## Raid audit history
+
+Raid settings retain the latest 200 saved changes per run, excluding private draft autosaves. The raid write and audit entry share a transaction. Only managers receive history. Internal actor keys stay in storage, while display names use the signup or a guild character. Historical members receive a personal match flag without credentials. Manager confirmations check the published seat, revision, authority, deadline, capacity and overlap.
