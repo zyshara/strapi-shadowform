@@ -410,6 +410,18 @@ async function run() {
     const assignment={key:run.key,id:'8882',assignment:'primary'};
     assert.equal((await act(player.id,'place',assignment)).saved,false);
     assert.equal((await act(joined.id,'place',assignment)).saved,true);
+    const simulate=(actor,role)=>dispatch(app,owner,'preview',{actor,role,key:betaGuild.key,id:'8882'});
+    assert.equal(await simulate(joined.id,'master'),null);
+    const previewMember=await simulate(owner,'auto');
+    assert.equal(previewMember.guild.canManage,false);
+    const sampleRun=previewMember.account.events.find(e=>e.key===run.key);
+    assert.equal(sampleRun.signups[0].mine,true);
+    assert.equal(sampleRun.signups[0].ticket,'preview');
+    assert.equal(sampleRun.officerNotes,undefined);
+    assert.equal((await simulate(owner,'leader')).guild.canManage,false);
+    assert.equal((await simulate(owner,'officer')).guild.canGrant,false);
+    assert.equal((await simulate(owner,'editor')).guild.canManage,true);
+    assert.equal((await simulate(owner,'master')).guild.canGrant,true);
     const guildTicket=(await viewRun()).signups[0].ticket;
     assert.equal((await act(player.id,'confirm',{key:run.key,ticket:guildTicket})).saved,true);
     assert.equal((await viewRun()).signups[0].placement,'Confirmed');

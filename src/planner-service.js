@@ -43,6 +43,7 @@ async function dispatch(strapi,owner,action,value) {
   const actor = ['current','kden'].includes(action) ? value : value?.actor;
   if (!await allowed(actor)) throw Error('Inactive account');
   switch (action) {
+    case 'preview': return actor===owner ? service.preview(value) : null;
     case 'current': return service.currentAccount(actor);
     case 'kden': return service.guildPage(actor);
     case 'guildPage': return service.guildPage(actor,value.key);

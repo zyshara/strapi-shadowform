@@ -13,7 +13,7 @@ module.exports = ({ strapi, raids, guildByKey, active, capabilities, canPlan, me
     return { ids, explicit: Boolean(explicit), manager: capabilities(account.accountKey,guild,ids,explicit).canManage };
   }
 
-  async function calendar(account, chars) {
+  async function calendar(account, chars, preview = null) {
     const events = await raids.findMany({
       where: { startsAt: { $gt: new Date(Date.now() - 30 * 86400000).toISOString() } },
       populate: { guild: true }, orderBy: { startsAt: 'asc' },
@@ -21,7 +21,13 @@ module.exports = ({ strapi, raids, guildByKey, active, capabilities, canPlan, me
     const result = [], viewers = new Map();
     for (const event of events) {
       const { guild } = event;
-      if (!guild) continue;
+      if (!guild || (preview && guild.guildKey!==preview.key)) continue;
+      if (preview) {
+        viewers.set(guild.id,{ids:new Set([preview.id]),explicit:false,manager:preview.manager});
+        // Simulate ownership only in this render. Never return a real confirmation ticket.
+        event.signups=event.signups.map(row=>row.id===preview.id
+          ? {...row,actor:account.accountKey,ticket:row.ticket?'preview':undefined} : row);
+      }
       if (!viewers.has(guild.id)) viewers.set(guild.id, await viewer(account, guild, chars));
       const { ids, explicit, manager } = viewers.get(guild.id);
       const cfg = event.settings || legacy;

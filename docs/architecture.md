@@ -68,3 +68,4 @@ The guild admin page at /guilds/:slug/admin allows planner owner, explicit guild
 ## Guild beta
 
 Strapi validates Battle.net IDs against fresh KDEN and CUZZOS rosters, creates accounts transactionally, and rechecks eligibility on session reads and protected operations. The owner bypasses guild membership checks. Set SF_PLANNER_MODE to guild on both apps to open registration. Restore owner mode on both to restrict access. Other values disable the planner.
+View As simulates a roster character through the existing calendar, with synthetic confirmation tickets. Only the planner owner can request it. A session-bound browser cookie selects the preview across tabs. The web app blocks writes during preview and replaces mutation form targets.

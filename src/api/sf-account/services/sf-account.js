@@ -168,6 +168,26 @@ module.exports = ({ strapi }) => {
       })) };
     },
     raidAction,
+    async preview({actor,key,id,role}) {
+      await requireOwner(actor);
+      const page = await this.guildPage(actor,key);
+      const member = page.members?.find(row=>row.id===id);
+      if (!member || !['auto','member','leader','editor','officer','master'].includes(role)) return null;
+      const actual = member.inferred==='Guild Master' ? 'master' : member.inferred==='Officer' ? 'officer'
+        : member.editor ? 'editor' : member.raidLeader ? 'leader' : 'member';
+      const selected = role==='auto' ? actual : role;
+      const manager = ['master','officer','editor'].includes(selected);
+      const characters=[{firstName:member.name,blizzardId:id,characterClass:member.characterClass,level:60}];
+      const events=await calendar({accountKey:'preview'},characters,{id,key,manager});
+      const guild={...page,canManage:manager,canBrand:manager,canGrant:selected==='master',
+        members:page.members.map(row=>({...row,mine:row.id===id,...(row.id===id && role!=='auto'?{
+          inferred:selected==='master'?'Guild Master':selected==='officer'?'Officer':'Member',
+          editor:selected==='editor',raidLeader:selected==='leader',siteAdmin:false,
+        }:{})}))};
+      return {selected,guild,account:{plannerOwner:false,characters,providers:[],events,
+        templates:require('../../../raid-policy').templates,
+        guilds:[{key,name:page.name,kden:key===kdenKey,canManage:manager,characterIds:[id],icon:page.icon}]}};
+    },
     async betaAccess(actor) {
       if (!actor) return false;
       const account = await active(actor);

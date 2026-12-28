@@ -47,8 +47,8 @@ async function start() {
         if (process.connected) process.send({ id, account });
         return;
       }
-      if (action === 'guildPage') {
-        const account = await accounts.guildPage(value.actor, value.key);
+      if (action === 'guildPage' || action === 'preview') {
+        const account = action==='preview' ? await accounts.preview(value) : await accounts.guildPage(value.actor, value.key);
         if (process.connected) process.send({ id, account });
         return;
       }
