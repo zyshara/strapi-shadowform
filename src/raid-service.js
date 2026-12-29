@@ -55,7 +55,7 @@ module.exports = ({ strapi, raids, guildByKey, active, capabilities, canPlan, ve
         for (const row of event.signups) {
           const character=chars.find(c=>c.blizzardId && c.blizzardId===row.id);
           if (!character || !['Present','Late','Absent','Excused'].includes(row.attended)) continue;
-          (character.history ||= []).push({key:event.raidKey,title:event.title,startsAt:event.startsAt,
+          (character.history ||= []).push({key:event.raidKey,title:event.title,startsAt:event.startsAt,icon:cfg.icon,
             guildName:guild.name,template:policy.templates[cfg.template],attended:row.attended,
             role:row.msRole || row.duty || policy.seat(row)?.role || row.role,
             spec:row.historySpec ?? policy.seat(row)?.spec ?? row.spec});
@@ -66,7 +66,7 @@ module.exports = ({ strapi, raids, guildByKey, active, capabilities, canPlan, ve
             !['Guild-only','Public','PUG-friendly'].includes(cfg.visibility)) continue;
         // History carries only display fields, never management or signup credentials.
         result.push({
-          guildKey:guild.guildKey, guildName:guild.name, key:event.raidKey, title:event.title,
+          guildKey:guild.guildKey, guildName:guild.name, key:event.raidKey, title:event.title, icon:cfg.icon,
           startsAt:event.startsAt, past:true, open:false, manager:false, attendance:true,
           visibility:cfg.visibility, description:cfg.description, template:policy.templates[cfg.template],
           duration:cfg.duration || 180,
@@ -83,7 +83,7 @@ module.exports = ({ strapi, raids, guildByKey, active, capabilities, canPlan, ve
           const entry = other.signups.find(r => r.actor === actor);
           if (!entry) return [];
           const ended = Date.parse(other.startsAt) <= Date.now();
-          return [{ title: other.title, startsAt: other.startsAt, key: ended && !manager ? null : other.raidKey,
+          return [{ icon:other.settings?.icon,title: other.title, startsAt: other.startsAt, key: ended && !manager ? null : other.raidKey,
             status: entry.status, placed: policy.holds(entry, other) }];
         });
       }

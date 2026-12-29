@@ -169,7 +169,7 @@ module.exports = ({ strapi }) => {
       });
       return { available: true, key, name: guild.name, canManage, canBrand, canGrant:rights.canGrant,
         history: history.filter(r => !r.settings?.deleted && ['Guild-only','Public','PUG-friendly'].includes(r.settings?.visibility))
-          .map(({title,startsAt,settings}) => ({title,startsAt,...(settings?.cancelled?{cancelled:true,cancelReason:settings.cancelReason}:{} )})),
+          .map(({title,startsAt,settings}) => ({title,startsAt,icon:settings?.icon,...(settings?.cancelled?{cancelled:true,cancelReason:settings.cancelReason}:{} )})),
         banner: art.has(key + ':banner'), icon: art.has(key + ':icon'), syncedAt: guild.syncedAt, members: (guild.roster || []).map(c => ({
         ...(canBrand || ids.has(c.id) ? { id: c.id } : {}),
         ...preferences(c),

@@ -592,7 +592,7 @@ async function run() {
     const details={...event,startsAt:new Date(Date.now()+600000).toISOString(),deadline:"0",guildKey:betaGuild.key,visibility:'Guild-only',officerNotes:'Private'};
     assert.equal((await act(player.id,'create',details)).saved,false);
     // Dual Feral preferences remain independent of published and archived assignments.
-    const hybridRun=await act(joined.id,'create',{...details,title:'Feral lifecycle',startsAt:new Date(Date.now()+86400000*10).toISOString()});
+    const hybridRun=await act(joined.id,'create',{...details,title:'Feral lifecycle',icon:'🌙',startsAt:new Date(Date.now()+86400000*10).toISOString()});
     const hybridView=async actor=>(await service.currentAccount(actor)).events.find(e=>e.key===hybridRun.key);
     const hybridEdit=async(action,input)=>act(joined.id,action,{key:hybridRun.key,revision:(await hybridView(joined.id)).revision,...input});
     const joinFeral=overrides=>act(druid.id,'signup',{key:hybridRun.key,id:'8883',role:'Tank',spec:feral,flexSpec:feral,flexRole:'DPS',...overrides});
@@ -612,6 +612,8 @@ async function run() {
     assert.equal((await markHybrid('Healer')).saved,false);
     assert.equal((await markHybrid('DPS')).saved,true);
     const pastCat=(await ownDruid()).history.find(r=>r.key===hybridRun.key);
+    assert.equal(pastCat.icon,'🌙');
+    assert.equal((await hybridView(player.id)).icon,'🌙');
     assert.equal(pastCat.role,'DPS');
     assert.equal(pastCat.spec,feral);
     assert.equal((await ownDruid()).mainRole,'Tank');
