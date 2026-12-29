@@ -111,3 +111,7 @@ Only the real planner owner can open /owner/accounts. View As is denied. Search 
 
 ### Raid names and roster navigation
 Pass the run icon through calendar, alternate run and history projections. Use raidTitle for display only. Roster links resolve against the visible host guild roster or the signed-in character. Unmatched players remain plain text.
+
+## Shared roster editor
+
+The raid JSON stores assignment overrides separately from submitted choices. Only a unique current verified character on an eligible account may receive a guest confirmation at publication. Public and PUG-friendly runs allow linking, invite-only runs require a matching invitation, and guild-only guests stay manual. Run node --test scripts/raid-regression.test.js alongside shared account integration checks.

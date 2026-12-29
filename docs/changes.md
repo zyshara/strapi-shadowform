@@ -1,5 +1,9 @@
 # CMS change notes
 
+## Unified roster and guest confirmation
+
+The raid JSON stores assignment overrides separately from submitted choices. Only a unique current verified character on an eligible account may receive a guest confirmation at publication. Public and PUG-friendly runs allow linking, invite-only runs require a matching invitation, and guild-only guests stay manual. Run node --test scripts/raid-regression.test.js alongside shared account integration checks. Seat moves and tank duty changes preserve confirmation. New placements and changed specs or base roles require confirmation.
+
 ## Account time display
 
 Add the private optional timeDisplay field and authenticated preference update. No existing accounts need a backfill.

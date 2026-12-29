@@ -48,6 +48,7 @@ function signup(input, character, guest) {
 
 function seat(row) {
   if (!['primary','flex'].includes(row.assignment)) return null;
+  if (row.override) return {role:row.override.role,spec:row.override.spec};
   const flex = row.assignment === 'flex';
   return { role: flex ? row.flexRole : row.role, spec: flex ? row.flexSpec : row.spec };
 }

@@ -34,12 +34,12 @@ function record(event, data, action, who, actor) {
     if (!s) return '';
     const {specLabel}=require('./forever-specs');
     const flex=s.assignment==='flex';
-    const role=s.msRole || s.duty || (flex?s.flexRole:s.role);
-    const spec=s.historySpec??(flex?s.flexSpec:s.spec);
+    const role=s.msRole || s.duty || s.override?.role || (flex?s.flexRole:s.role);
+    const spec=s.historySpec??s.override?.spec??(flex?s.flexSpec:s.spec);
     return [s.status,role,specLabel(s.characterClass,spec,role),
       flex?'Main spec '+s.role+' · '+specLabel(s.characterClass,s.spec,s.role):
         s.flexSpec && 'Off spec '+s.flexRole+' · '+specLabel(s.characterClass,s.flexSpec,s.flexRole),
-      s.assignment,s.slot && 'Slot '+s.slot,s.confirmed && 'Confirmed',s.attended].filter(Boolean).join(' · ');
+      s.override?"Officer override":s.assignment,s.slot && 'Slot '+s.slot,s.confirmed && 'Confirmed',s.attended].filter(Boolean).join(' · ');
   }
   for (const id of new Set([...prev.keys(),...next.keys()])) {
     const a=prev.get(id), b=next.get(id);

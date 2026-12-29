@@ -164,7 +164,7 @@ module.exports = ({ strapi, raids, guildByKey, active, capabilities, canPlan, ve
           if(!cfg.cancelled || past)return denied;
           const settings={...cfg,cancelled:false,published:false,draft:[]};
           delete settings.cancelReason;
-          const rows=signups.filter(r=>r.status!=='Invited').map(r=>({...r,assignment:null,slot:0,group:null,duty:null,confirmed:false,ticket:null}));
+          const rows=signups.filter(r=>r.status!=='Invited').map(r=>({...r,assignment:null,override:null,slot:0,group:null,duty:null,confirmed:false,ticket:null}));
           await save({where:{id:event.id},data:{settings,signups:rows}});
         }
         return {saved:true,key:event.raidKey};
@@ -205,7 +205,7 @@ module.exports = ({ strapi, raids, guildByKey, active, capabilities, canPlan, ve
       if(action==='history'){
         if(!past || !await canPlan(account,event.guild))return denied;
         if(input.revision!==new Date(event.updatedAt).toISOString())return {saved:false,reason:'stale'};
-        const rows=require('./raid-history').archiveRows(event,input.rows,matches);
+        const rows=require('./raid-history').archiveRows(event,input.rows,matches,JSON.parse(input.verifiedHistory||"[]"));
         if(!rows)return denied;
         await save({where:{id:event.id},data:{signups:rows}});
         return {saved:true,key:event.raidKey};
@@ -252,6 +252,7 @@ module.exports = ({ strapi, raids, guildByKey, active, capabilities, canPlan, ve
           if(next && next!=='bench' && Date.now()>=windows.due(event))return denied;
           if (next !== row.assignment) {
             row.assignment = next;
+            delete row.override;
             row.duty = null; row.slot = null; row.group = null;
             row.confirmed = false;
             row.ticket = policy.seat(row) ? randomUUID() : null;
@@ -271,7 +272,7 @@ module.exports = ({ strapi, raids, guildByKey, active, capabilities, canPlan, ve
         if(action==='decline'){
           const row=signups[idx];
           if(!row || !row.ticket || row.ticket!==input.ticket || !policy.seat(row))return denied;
-          Object.assign(row,{assignment:null,slot:0,group:null,duty:null,confirmed:false,ticket:null,status:'Declined'});
+          Object.assign(row,{assignment:null,override:null,slot:0,group:null,duty:null,confirmed:false,ticket:null,status:'Declined'});
         } else if (action === 'withdraw' && idx >= 0 && !policy.seat(signups[idx])) signups.splice(idx, 1);
         else if (action === 'confirm') {
           const row = signups[idx];

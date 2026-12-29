@@ -5,7 +5,7 @@ const policy=require('./raid-policy');
 const normalize=name=>name.trim().replace(/\s+/g,' ').toLowerCase();
 
 // Existing characters keep their original identity. Resolve new guild members on the server.
-function archiveRows(event,raw,matches){
+function archiveRows(event,raw,matches,verified=[]){
   const size=policy.templates[event.settings?.template]?.size;
   let rows;
   try { rows=JSON.parse(raw); } catch { return null; }
@@ -27,7 +27,9 @@ function archiveRows(event,raw,matches){
       row={id:member.id,name:member.name,characterClass:member.characterClass,status:'Available'};
     }else if(item.source==='manual'){
       if(typeof item.name!=='string'||!item.name.trim()||item.name.length>64||!policy.specsFor(item).length)return null;
-      row={id:randomUUID(),name:item.name.trim(),characterClass:item.characterClass,manual:true,guest:true,status:'Available'};
+      const profile=verified.find(c=>c.id===item.lookup&&normalize(c.name)===normalize(item.name)&&c.characterClass===item.characterClass);
+      if(item.lookup&&!profile)return null;
+      row={id:profile?.id||randomUUID(),name:profile?.name||item.name.trim(),characterClass:item.characterClass,manual:true,guest:true,status:'Available'};
     }else return null;
     if(ids.has(row.id)||names.has(normalize(row.name)))return null;
     ids.add(row.id);names.add(normalize(row.name));
