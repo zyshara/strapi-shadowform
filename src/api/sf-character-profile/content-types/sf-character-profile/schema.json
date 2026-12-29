@@ -31,6 +31,14 @@
     "offSpec": {
       "type": "string",
       "private": true
+    },
+    "mainRole": {
+      "type": "string",
+      "private": true
+    },
+    "offRole": {
+      "type": "string",
+      "private": true
     }
   },
   "indexes": [

@@ -8,20 +8,7 @@ const templates = {
 const visibility = ['Guild-only', 'Public', 'Invite-only', 'PUG-friendly'];
 const statuses = ['Available', 'Tentative', 'Absent', 'Late'];
 const roles = ['Tank', 'Healer', 'DPS'];
-// Forever talent trees, https://wowfdb.com/talents/ (2026-12-27).
-// A tree can cover more than one role, so filter by class only.
-const specs = new Map([
-  ['Warrior', ['Arms', 'Fury', 'Protection']],
-  ['Paladin', ['Holy', 'Protection', 'Retribution']],
-  ['Hunter', ['Beast Mastery', 'Marksmanship', 'Survival']],
-  ['Rogue', ['Assassination', 'Combat', 'Subtlety']],
-  ['Priest', ['Discipline', 'Holy', 'Shadow Magic']],
-  ['Shaman', ['Elemental Combat', 'Enhancement', 'Restoration']],
-  ['Mage', ['Arcane', 'Fire', 'Frost']],
-  ['Warlock', ['Affliction', 'Demonology', 'Destruction']],
-  ['Druid', ['Balance', 'Feral Combat', 'Restoration']],
-]);
-const specsFor = character => specs.get(character.characterClass) || [];
+const {specsFor,compatibleRole} = require('./forever-specs');
 const present = status => ['Available', 'Late', 'Invited'].includes(status);
 const nameOf = c => [c.firstName, c.lastName].filter(Boolean).join(' ');
 const normalize = name => name.trim().replace(/\s+/g, ' ').toLowerCase();
@@ -52,8 +39,8 @@ function signup(input, character, guest) {
   const row = { id: character.blizzardId, name: nameOf(character), characterClass: character.characterClass,
     status, guest };
   if (status === 'Absent') return row;
-  const valid = (r,s) => roles.includes(r) && specsFor(character).includes(s);
-  if (!valid(role,spec) || typeof flexSpec !== 'string' ||
+  const valid = (r,s) => roles.includes(r) && specsFor(character).includes(s) && compatibleRole(character.characterClass,s,r);
+  if ((spec===flexSpec && role===flexRole) || !valid(role,spec) || typeof flexSpec !== 'string' ||
       ((flexRole || flexSpec.trim()) && !valid(flexRole, flexSpec))) return null;
   Object.assign(row, { role, spec: spec.trim(), flexRole, flexSpec: flexSpec.trim() });
   return row;

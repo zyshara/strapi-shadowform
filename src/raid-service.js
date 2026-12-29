@@ -43,7 +43,8 @@ module.exports = ({ strapi, raids, guildByKey, active, capabilities, canPlan, me
           if (!character || !['Present','Late','Absent','Excused'].includes(row.attended)) continue;
           (character.history ||= []).push({key:event.raidKey,title:event.title,startsAt:event.startsAt,
             guildName:guild.name,template:policy.templates[cfg.template],attended:row.attended,
-            spec:row.historySpec || policy.seat(row)?.spec || row.spec});
+            role:row.msRole || row.duty || policy.seat(row)?.role || row.role,
+            spec:row.historySpec ?? policy.seat(row)?.spec ?? row.spec});
         }
       }
       if (past && !manager) {
@@ -81,7 +82,7 @@ module.exports = ({ strapi, raids, guildByKey, active, capabilities, canPlan, me
         visibility: cfg.visibility, templateKey: cfg.template, attendance: true, manager,
         ...(manager ? { audit:(cfg.audit || []).map(({actor,...entry})=>entry), pool:policy.week(event.startsAt),draft:cfg.draft,published:cfg.published || event.signups.some(s=>s.assignment),officerNotes:cfg.officerNotes, invites: cfg.guests || [], revision: new Date(event.updatedAt).toISOString() } : {}),
         template: policy.templates[cfg.template], choices: choices.map(c => ({
-          id: c.blizzardId, name: policy.nameOf(c), specs: policy.specsFor(c), mainSpec:c.mainSpec,offSpec:c.offSpec,
+          id: c.blizzardId, name: policy.nameOf(c), characterClass:c.characterClass, specs: policy.specsFor(c), mainSpec:c.mainSpec,mainRole:c.mainRole,offSpec:c.offSpec,offRole:c.offRole,
         })),
         signups: policy.placements(event).map(({ actor, id, ticket, ...row }) => ({
           ...row, ...(manager && !preview ? {link:groups.get(actor) || groups.set(actor,groups.size+1).get(actor)} : {}), ...(manager || actor === account.accountKey ? { otherRuns: otherRuns(actor) } : {}),

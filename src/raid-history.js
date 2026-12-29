@@ -1,5 +1,6 @@
 'use strict';
 const {randomUUID}=require('node:crypto');
+const {compatibleRole}=require('./forever-specs');
 const policy=require('./raid-policy');
 const normalize=name=>name.trim().replace(/\s+/g,' ').toLowerCase();
 
@@ -34,6 +35,8 @@ function archiveRows(event,raw,matches){
     const oldSpec=row.historySpec??policy.seat(row)?.spec??row.spec??'';
     if(![...policy.roles,'Main Tank','Off Tank'].includes(item.role) && !(item.source==='existing' && oldRole===item.role))return null;
     if(item.spec && !policy.specsFor(row).includes(item.spec) && item.spec!==oldSpec)return null;
+    if ((item.source!=='existing' || item.spec!==oldSpec || item.role!==oldRole) &&
+        !compatibleRole(row.characterClass,item.spec,item.role))return null;
     output.push({...row,msRole:item.role,historySpec:item.spec,attended:item.mark,
       slot:item.slot,group:item.slot?Math.ceil(item.slot/5):null});
   }

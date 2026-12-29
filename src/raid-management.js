@@ -1,5 +1,6 @@
 'use strict';
 const { randomUUID } = require('node:crypto');
+const {compatibleRole}=require('./forever-specs');
 const policy = require('./raid-policy');
 const windowPolicy = require('./raid-window');
 const denied = {saved:false};
@@ -23,7 +24,7 @@ async function invitees({input,event,signups,characters,matches,publish}) {
     const c=event.guild.roster?.find(m=>m.id===item.id);
     if (!c || !matches(new Set([c.id]),event.guild).size) return {saved:false,reason:'membership'};
     if (names.has(normalize(c.name)) || !policy.roles.includes(item.role) ||
-        !policy.specsFor(c).includes(item.spec)) return denied;
+        !policy.specsFor(c).includes(item.spec) || !compatibleRole(c.characterClass,item.spec,item.role)) return denied;
     if(event.settings.visibility==='Invite-only' && !event.settings.guests.includes(normalize(c.name)))
       return {saved:false,reason:'invites'};
     const index=signups.length;
@@ -58,7 +59,7 @@ async function manage({action,input,event,signups,raids,characters,matches,save}
   if (action === 'manual') {
     const {name,characterClass,role,spec} = input;
     if (typeof name !== 'string' || !name.trim() || name.length > 64 || !policy.roles.includes(role) ||
-        !policy.specsFor({characterClass}).length || typeof spec !== 'string' || spec.length > 48) return denied;
+        !policy.specsFor({characterClass}).length || typeof spec !== 'string' || spec.length > 48 || !compatibleRole(characterClass,spec.trim(),role)) return denied;
     const actor = 'manual:' + normalize(name);
     if (signups.some(s=>normalize(s.name) === normalize(name))) return {saved:false,reason:'alreadySigned'};
     signups.push({actor,id:randomUUID(),manual:true,guest:input.guest === 'on',name:name.trim(),

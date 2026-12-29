@@ -96,14 +96,14 @@ module.exports = ({ strapi }) => {
     return {guild,ids,...capabilities(actor,guild,ids,explicit)};
   }
   const profileKey=id=>'forever:us:'+id;
-  const trees=require('../../../raid-policy').specsFor;
+  const profileRoles=require('../../../profile-roles');
   async function profiles(rows) {
     const keys=rows.map(c=>profileKey(c.blizzardId || c.id));
     const data=keys.length ? await query('character-profile').findMany({where:{profileKey:{$in:keys}}}) : [];
     const byKey=new Map(data.map(r=>[r.profileKey,r]));
     return c=>{
       const row=byKey.get(profileKey(c.blizzardId || c.id));
-      return {specs:trees(c),...(row && trees(c).includes(row.mainSpec)?{mainSpec:row.mainSpec,offSpec:row.offSpec}:{})};
+      return profileRoles.preferences(c,row);
     };
   }
   const branding = require('../../../guild-images')({ strapi, images: query('guild-image'), permissions });
@@ -190,7 +190,7 @@ module.exports = ({ strapi }) => {
         : member.editor ? 'editor' : member.raidLeader ? 'leader' : 'member';
       const selected = role==='auto' ? actual : role;
       const manager = ['master','officer','editor'].includes(selected);
-      const characters=[{firstName:member.name,blizzardId:id,characterClass:member.characterClass,level:60}];
+      const characters=[{firstName:member.name,blizzardId:id,characterClass:member.characterClass,level:60,...profileRoles.preferences(member,member)}];
       const events=await calendar({accountKey:'preview'},characters,{id,key,manager});
       const guild={...page,canManage:manager,canBrand:manager,canGrant:selected==='master',
         members:page.members.map(row=>({...row,mine:row.id===id,...(row.id===id && role!=='auto'?{
@@ -275,7 +275,7 @@ module.exports = ({ strapi }) => {
         }
       });
     },
-    async setCharacterSpecs({actor,key,id,mainSpec,offSpec}) {
+    async setCharacterSpecs({actor,key,id,mainSpec,offSpec,mainRole,offRole}) {
       if (![id,key,mainSpec,offSpec].every(v=>typeof v==='string') || !/^\d+$/.test(id)) return false;
       const account=await active(actor);
       return strapi.db.transaction(async ({trx})=>{
@@ -289,9 +289,11 @@ module.exports = ({ strapi }) => {
           target=await characters.findOne({where:{account:{id:account.id},identity:{account:{id:account.id},provider:'battlenet'},
             gameVersion:'forever',region:'us',current:true,level:60,blizzardId:id}});
         }
-        if (!target || (mainSpec && !trees(target).includes(mainSpec)) ||
-            (offSpec && (!mainSpec || offSpec===mainSpec || !trees(target).includes(offSpec)))) return false;
-        const values={main_spec:mainSpec,off_spec:offSpec,updated_at:new Date()};
+        if (!target) return false;
+        const previous=await trx('sf_character_profiles').where({profile_key:profileKey(id)}).forUpdate().first();
+        const values=profileRoles.normalize(target.characterClass,{mainSpec,mainRole,offSpec,offRole},previous);
+        if (!values) return false;
+        values.updated_at=new Date();
         await trx('sf_character_profiles').insert({...values,profile_key:profileKey(id),created_at:new Date(),
           document_id:require('node:crypto').randomUUID().replaceAll('-','').slice(0,24)})
           .onConflict('profile_key').merge(values);
