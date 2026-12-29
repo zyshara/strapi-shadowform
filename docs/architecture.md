@@ -89,3 +89,7 @@ Raid settings retain the latest 200 saved changes per run, excluding private dra
 Historical edits use a single revision-checked raid write. New guild rows derive identity from the guild roster, manual guests receive independent IDs, and existing snapshots preserve identity. Backfills have no scheduling side effects. Calendar access includes older history and skips sibling searches for completed raids.
 
 The private nullable sf_accounts.time_display field stores auto, local or server per active account. A missing preference uses auto. Time zones and calendar dates are resolved on the client.
+
+
+### Character profiles
+Private sf_character_profiles stores optional class-validated trees per Forever US Blizzard ID. Only current linked level 60s populate personal lists. Owners or managers with a fresh matching roster can save preferences. Personal attendance includes guest runs without exposing other attendees or granting host access.

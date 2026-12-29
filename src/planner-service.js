@@ -48,6 +48,7 @@ async function dispatch(strapi,owner,action,value) {
     case 'kden': return service.guildPage(actor);
     case 'guildPage': return service.guildPage(actor,value.key);
     case 'guildImage': return service.guildImage(value);
+    case 'setCharacterSpecs': return {saved:await service.setCharacterSpecs(value)};
     case 'setTimeDisplay': return {saved:await service.setTimeDisplay(value)};
     case 'setLeadership': return {saved:await service.setLeadership(value)};
     case 'raidAction': return service.raidAction(actor,value.action,value.input);

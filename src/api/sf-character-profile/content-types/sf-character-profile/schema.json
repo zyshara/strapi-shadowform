@@ -1,0 +1,45 @@
+{
+  "kind": "collectionType",
+  "collectionName": "sf_character_profiles",
+  "info": {
+    "singularName": "sf-character-profile",
+    "pluralName": "sf-character-profiles",
+    "displayName": "Character preferences"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {
+    "content-manager": {
+      "visible": false
+    },
+    "content-type-builder": {
+      "visible": false
+    }
+  },
+  "attributes": {
+    "profileKey": {
+      "type": "string",
+      "required": true,
+      "unique": true,
+      "private": true
+    },
+    "mainSpec": {
+      "type": "string",
+      "private": true
+    },
+    "offSpec": {
+      "type": "string",
+      "private": true
+    }
+  },
+  "indexes": [
+    {
+      "name": "sf_profile_key_uq",
+      "columns": [
+        "profile_key"
+      ],
+      "type": "unique"
+    }
+  ]
+}

@@ -506,6 +506,18 @@ async function run() {
     assert.equal((await dispatch(app,owner,'guildPage',{actor:joined.id,key:kden})).available,false);
     await service.storeRoster({...betaGuild,roster:[...betaGuild.roster,{...member,id:'8882'}]},owner);
     const player=await beta({...battle('77774'),characters:[{...hero,blizzardId:'8882',ruleset:'PvP',faction:'Alliance'}]});
+    const saveTrees=async(actor,id,key='',mainSpec='Holy',offSpec='Shadow Magic')=>
+      (await dispatch(app,owner,'setCharacterSpecs',{actor,id,key,mainSpec,offSpec})).saved;
+    assert.deepEqual((await service.currentAccount(joined.id)).characters.map(c=>c.blizzardId),['8881']);
+    assert.equal(await saveTrees(player.id,'8881',betaGuild.key),false);
+    assert.equal(await saveTrees(joined.id,'8882'),false);
+    assert.equal(await saveTrees(player.id,'8882','',''),false);
+    assert.equal(await saveTrees(player.id,'8882','','Fire'),false);
+    assert.equal(await saveTrees(player.id,'8882','','Holy','Holy'),false);
+    assert.equal(await saveTrees(player.id,'8882'),true);
+    assert.equal((await service.currentAccount(player.id)).characters[0].offSpec,'Shadow Magic');
+    assert.equal(await saveTrees(joined.id,'8882',betaGuild.key,'Discipline',''),true);
+    assert.equal((await service.currentAccount(player.id)).characters[0].mainSpec,'Discipline');
     const preference=mode=>dispatch(app,owner,'setTimeDisplay',{actor:player.id,mode});
     assert.equal((await service.currentAccount(player.id)).timeDisplay,'auto');
     assert.equal((await preference('server')).saved,true);

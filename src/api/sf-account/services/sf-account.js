@@ -95,6 +95,17 @@ module.exports = ({ strapi }) => {
     if (!ids.size && !owner(actor) && !explicit) return null;
     return {guild,ids,...capabilities(actor,guild,ids,explicit)};
   }
+  const profileKey=id=>'forever:us:'+id;
+  const trees=require('../../../raid-policy').specsFor;
+  async function profiles(rows) {
+    const keys=rows.map(c=>profileKey(c.blizzardId || c.id));
+    const data=keys.length ? await query('character-profile').findMany({where:{profileKey:{$in:keys}}}) : [];
+    const byKey=new Map(data.map(r=>[r.profileKey,r]));
+    return c=>{
+      const row=byKey.get(profileKey(c.blizzardId || c.id));
+      return {specs:trees(c),...(row && trees(c).includes(row.mainSpec)?{mainSpec:row.mainSpec,offSpec:row.offSpec}:{})};
+    };
+  }
   const branding = require('../../../guild-images')({ strapi, images: query('guild-image'), permissions });
   return {
     guildImage: branding.image,
@@ -145,6 +156,7 @@ module.exports = ({ strapi }) => {
       if (!rights) return { available: false };
       const { guild, ids, canManage, edit: canBrand } = rights;
       const art = await branding.flags([key]);
+      const preferences=await profiles(guild.roster || []);
       const siteOwner = process.env.SF_PLANNER_OWNER_ID && await accounts.findOne({
         where:{accountKey:process.env.SF_PLANNER_OWNER_ID,blocked:false},select:['id']
       });
@@ -160,7 +172,7 @@ module.exports = ({ strapi }) => {
           .map(({title,startsAt}) => ({title,startsAt})),
         banner: art.has(key + ':banner'), icon: art.has(key + ':icon'), syncedAt: guild.syncedAt, members: (guild.roster || []).map(c => ({
         ...(canBrand || ids.has(c.id) ? { id: c.id } : {}),
-        ...(canManage ? {specs:require('../../../raid-policy').specsFor(c)} : {}),
+        ...preferences(c),
         ...(canBrand ? {editor:!!guild.leadership?.[c.id]?.editor} : {}),
         siteAdmin:siteIds.has(c.id),
         inferred: c.guildMaster ? 'Guild Master' : c.officer ? 'Officer' : 'Member',
@@ -263,6 +275,29 @@ module.exports = ({ strapi }) => {
         }
       });
     },
+    async setCharacterSpecs({actor,key,id,mainSpec,offSpec}) {
+      if (![id,key,mainSpec,offSpec].every(v=>typeof v==='string') || !/^\d+$/.test(id)) return false;
+      const account=await active(actor);
+      return strapi.db.transaction(async ({trx})=>{
+        let target;
+        if (key) {
+          await trx('sf_guilds').where({guild_key:key}).forUpdate().first();
+          const rights=await permissions(actor,key);
+          if (!rights?.canManage || !(Date.parse(rights.guild.syncedAt)>=Date.now()-3600000)) return false;
+          target=rights.guild.roster?.find(c=>c.id===id);
+        } else {
+          target=await characters.findOne({where:{account:{id:account.id},identity:{account:{id:account.id},provider:'battlenet'},
+            gameVersion:'forever',region:'us',current:true,level:60,blizzardId:id}});
+        }
+        if (!target || (mainSpec && !trees(target).includes(mainSpec)) ||
+            (offSpec && (!mainSpec || offSpec===mainSpec || !trees(target).includes(offSpec)))) return false;
+        const values={main_spec:mainSpec,off_spec:offSpec,updated_at:new Date()};
+        await trx('sf_character_profiles').insert({...values,profile_key:profileKey(id),created_at:new Date(),
+          document_id:require('node:crypto').randomUUID().replaceAll('-','').slice(0,24)})
+          .onConflict('profile_key').merge(values);
+        return true;
+      });
+    },
     async setTimeDisplay({actor,mode}) {
       if (!['auto','server','local'].includes(mode)) return false;
       const account=await active(actor);
@@ -278,6 +313,8 @@ module.exports = ({ strapi }) => {
         select: ['blizzardId', 'firstName', 'lastName', 'level', 'race', 'characterClass', 'faction', 'ruleset', 'lastSyncedAt'],
         orderBy: { firstName: 'asc' },
       });
+      const preferences=await profiles(roster);
+      for(const c of roster) Object.assign(c,preferences(c));
       const joined = await memberships.findMany({ where: { account: { id: account.id } },
         populate: { guild: { select: ['guildKey', 'name'] } } });
       const registered = new Map();

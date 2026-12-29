@@ -36,6 +36,16 @@ module.exports = ({ strapi, raids, guildByKey, active, capabilities, canPlan, me
       const choices = policy.eligibility(cfg, chars, ids, explicit);
       const signed = event.signups.some(r => r.actor === account.accountKey);
       const past = Date.parse(event.startsAt) <= Date.now();
+      // Personal history stays available after a guest run without granting access to the host roster.
+      if (past && !preview && !cfg.cancelled) {
+        for (const row of event.signups) {
+          const character=chars.find(c=>c.blizzardId && c.blizzardId===row.id);
+          if (!character || !['Present','Late','Absent','Excused'].includes(row.attended)) continue;
+          (character.history ||= []).push({key:event.raidKey,title:event.title,startsAt:event.startsAt,
+            guildName:guild.name,template:policy.templates[cfg.template],attended:row.attended,
+            spec:row.historySpec || policy.seat(row)?.spec || row.spec});
+        }
+      }
       if (past && !manager) {
         if ((!ids.size && !explicit) || cfg.cancelled ||
             !['Guild-only','Public','PUG-friendly'].includes(cfg.visibility)) continue;
@@ -71,7 +81,7 @@ module.exports = ({ strapi, raids, guildByKey, active, capabilities, canPlan, me
         visibility: cfg.visibility, templateKey: cfg.template, attendance: true, manager,
         ...(manager ? { audit:(cfg.audit || []).map(({actor,...entry})=>entry), pool:policy.week(event.startsAt),draft:cfg.draft,published:cfg.published || event.signups.some(s=>s.assignment),officerNotes:cfg.officerNotes, invites: cfg.guests || [], revision: new Date(event.updatedAt).toISOString() } : {}),
         template: policy.templates[cfg.template], choices: choices.map(c => ({
-          id: c.blizzardId, name: policy.nameOf(c), specs: policy.specsFor(c),
+          id: c.blizzardId, name: policy.nameOf(c), specs: policy.specsFor(c), mainSpec:c.mainSpec,offSpec:c.offSpec,
         })),
         signups: policy.placements(event).map(({ actor, id, ticket, ...row }) => ({
           ...row, ...(manager && !preview ? {link:groups.get(actor) || groups.set(actor,groups.size+1).get(actor)} : {}), ...(manager || actor === account.accountKey ? { otherRuns: otherRuns(actor) } : {}),
