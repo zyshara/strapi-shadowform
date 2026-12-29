@@ -84,7 +84,7 @@ module.exports = ({ strapi }) => {
     return capabilities(account.accountKey,guild,await verifiedIds(account,guild),await membership(guild,account)).canManage;
   }
   const { calendar, raidAction } = require('../../../raid-service')({
-    strapi, raids, guildByKey, active, capabilities, canPlan, membership, matches, characters, kdenKey,
+    strapi, raids, guildByKey, active, capabilities, canPlan, verifiedIds, membership, matches, characters, kdenKey,
   });
   async function permissions(actor, key) {
     const account = await active(actor);
@@ -168,8 +168,8 @@ module.exports = ({ strapi }) => {
         orderBy: { startsAt:'desc' },
       });
       return { available: true, key, name: guild.name, canManage, canBrand, canGrant:rights.canGrant,
-        history: history.filter(r => !r.settings?.cancelled && ['Guild-only','Public','PUG-friendly'].includes(r.settings?.visibility))
-          .map(({title,startsAt}) => ({title,startsAt})),
+        history: history.filter(r => !r.settings?.deleted && ['Guild-only','Public','PUG-friendly'].includes(r.settings?.visibility))
+          .map(({title,startsAt,settings}) => ({title,startsAt,...(settings?.cancelled?{cancelled:true,cancelReason:settings.cancelReason}:{} )})),
         banner: art.has(key + ':banner'), icon: art.has(key + ':icon'), syncedAt: guild.syncedAt, members: (guild.roster || []).map(c => ({
         ...(canBrand || ids.has(c.id) ? { id: c.id } : {}),
         ...preferences(c),
@@ -306,9 +306,51 @@ module.exports = ({ strapi }) => {
       await accounts.update({where:{id:account.id},data:{timeDisplay:mode}});
       return true;
     },
+    async saveProviderTag({actor,provider,subject,tag}) {
+      const account=await active(actor);
+      if(typeof tag!=='string' || !tag.trim() || tag.length>100 || /[\x00-\x1f\x7f]/.test(tag))return false;
+      const where={providerSubject:identityKey(provider,subject),account:{id:account.id}};
+      const link=await identities.findOne({where,select:['id']});
+      if(!link)return false;
+      return !!await identities.update({where:{id:link.id},data:{displayTag:tag.trim()}});
+    },
+    async accountDirectory(actor){
+      await requireOwner(actor);
+      const [users,links,roster,groups]=await Promise.all([
+        accounts.findMany({select:['id','createdAt'],orderBy:{id:'desc'}}),
+        identities.findMany({select:['id','provider','displayTag'],populate:{account:{select:['id']}}}),
+        characters.findMany({where:{current:true,level:60,region:'us',gameVersion:'forever'},
+          select:['firstName','lastName','characterClass','blizzardId'],orderBy:{firstName:'asc'},
+          populate:{identity:{select:['id']},account:{select:['id']}}}),
+        guilds.findMany({where:{guildKey:{$startsWith:'forever:us:'}},select:['name','roster','syncedAt','guildKey']})
+      ]);
+      const byAccount=new Map(users.map(u=>[u.id,{joined:u.createdAt,tags:{},characters:[]}]));
+      const owners=new Map();
+      for(const link of links){
+        const user=byAccount.get(link.account?.id);
+        if(!user)continue;
+        user.tags[link.provider]=link.displayTag || null;
+        if(link.provider==='battlenet')owners.set(link.id,link.account.id);
+      }
+      const preferences=await profiles(roster);
+      const ids=new Set(roster.map(c=>c.blizzardId));
+      const art=await branding.flags(groups.map(g=>g.guildKey));
+      const guildById=new Map();
+      for(const group of groups)for(const id of matches(ids,group))guildById.set(id,group);
+      for(const c of roster){
+        const user=byAccount.get(c.account?.id);
+        if(!user || owners.get(c.identity?.id)!==c.account.id)continue;
+        const {mainSpec,mainRole,offSpec,offRole}=preferences(c);
+        const group=guildById.get(c.blizzardId);
+        user.characters.push({name:[c.firstName,c.lastName].filter(Boolean).join(' '),characterClass:c.characterClass,
+          guild:group?.name,guildIconKey:group && art.has(group.guildKey+':icon')?group.guildKey:undefined,
+          mainSpec,mainRole,offSpec,offRole});
+      }
+      return [...byAccount.values()];
+    },
     async currentAccount(actor) {
       const account = await active(actor);
-      const links = await identities.findMany({ where: { account: { id: account.id } }, select: ['provider'] });
+      const links = await identities.findMany({ where: { account: { id: account.id } }, select: ['provider','displayTag'] });
       const roster = await characters.findMany({
         where: { account: { id: account.id }, identity: { account: { id: account.id }, provider: 'battlenet' },
           gameVersion: 'forever', region: 'us', current: true, level: 60 },
@@ -337,6 +379,7 @@ module.exports = ({ strapi }) => {
       })).sort((a,b) => a.name.localeCompare(b.name));
       return { ...(owner(actor) ? {directory:await this.foreverGuilds()} : {}), id: account.accountKey, timeDisplay: account.timeDisplay || 'auto', plannerOwner: owner(account.accountKey), characters: roster, guilds: myGuilds,
         events: await calendar(account, roster), templates: require('../../../raid-policy').templates,
+        tags:Object.fromEntries(links.map(l=>[l.provider,l.displayTag || null])),
         providers: links.map(link => link.provider).sort() };
     },
     async signIn({ provider, subject }) {

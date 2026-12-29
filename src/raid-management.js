@@ -52,8 +52,9 @@ async function manage({action,input,event,signups,raids,characters,matches,save}
   const template = policy.templates[settings?.template];
   if (!template) return denied;
   if (action === 'cancel') {
-    if (input.confirm !== 'cancel') return denied;
-    await save({where:{id:event.id},data:{settings:{...settings,cancelled:true}}});
+    const cancelReason=typeof input.reason==='string'?input.reason.trim():'';
+    if (input.confirm !== 'cancel' || !cancelReason || cancelReason.length>500) return denied;
+    await save({where:{id:event.id},data:{settings:{...settings,cancelled:true,cancelReason}}});
     return {saved:true,key:event.raidKey};
   }
   if (action === 'manual') {

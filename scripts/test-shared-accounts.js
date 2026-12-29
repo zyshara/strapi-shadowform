@@ -372,7 +372,8 @@ async function run() {
     assert.equal((await service.raidAction(second,'confirm',{key:planned.key,ticket})).saved,false);
     assert.equal((await manage('remove',{id:board.signups[1].id,confirm:'remove'})).saved,true);
     assert.equal((await viewBoard()).signups.length,2);
-    assert.equal((await manage('cancel',{confirm:'cancel'})).saved,true);
+    assert.equal((await manage('cancel',{confirm:'cancel',reason:'   '})).saved,false);
+    assert.equal((await manage('cancel',{confirm:'cancel',reason:'Not enough players'})).saved,true);
     assert.equal((await viewBoard()).open,false);
     assert.equal((await manage('manual',manual)).saved,false);
     delete process.env.SF_PLANNER_OWNER_ID;
@@ -409,7 +410,7 @@ async function run() {
       assert.ok(offered.mine && offered.ticket && !offered.confirmed);
       assert.equal((await service.raidAction(second,'confirm',{key,ticket:offered.ticket})).saved,true);
       assert.equal((await view(first)).signups[0].confirmed,true);
-      assert.equal((await service.raidAction(first,'cancel',{key,revision:(await view(first)).revision,confirm:'cancel'})).saved,true);
+      assert.equal((await service.raidAction(first,'cancel',{key,revision:(await view(first)).revision,confirm:'cancel',reason:'Not enough players'})).saved,true);
     }
     assert.equal(await access(first,'300','editor'),false);
     assert.equal(await access(first,'300','raidLeader',true,other.key),false);
@@ -572,6 +573,22 @@ async function run() {
     assert.equal((await preference('local')).saved,true);
     assert.equal((await preference('auto')).saved,true);
     const act=(actor,action,input)=>dispatch(app,owner,'raidAction',{actor,action,input});
+    const directoryFor=actor=>dispatch(app,owner,'accountDirectory',{actor});
+    assert.equal(await directoryFor(joined.id),null);
+    assert.equal(await directoryFor(player.id),null);
+    await assert.rejects(service.accountDirectory(joined.id),/Owner required/);
+    const tagFor=(actor,subject)=>dispatch(app,owner,'saveProviderTag',{actor,provider:'battlenet',subject,tag:'Kitty#1234'});
+    assert.equal((await tagFor(player.id,'77775')).saved,false);
+    assert.equal((await tagFor(druid.id,'77775')).saved,true);
+    assert.equal((await service.currentAccount(druid.id)).tags.battlenet,'Kitty#1234');
+    assert.equal((await image(owner,betaGuild.key,'icon','save')).status,204);
+    const directoryRows=await directoryFor(owner);
+    const kitty=directoryRows.find(row=>row.tags.battlenet==='Kitty#1234');
+    assert.equal(kitty.characters[0].guild,'CUZZOS');
+    assert.equal(kitty.characters[0].guildIconKey,betaGuild.key);
+    assert.equal(kitty.characters[0].mainRole,'Tank');
+    assert.equal(kitty.characters[0].offRole,'DPS');
+    assert.doesNotMatch(JSON.stringify(directoryRows),/providerSubject|accountKey|blizzardId|77775/);
     const details={...event,startsAt:new Date(Date.now()+600000).toISOString(),deadline:"0",guildKey:betaGuild.key,visibility:'Guild-only',officerNotes:'Private'};
     assert.equal((await act(player.id,'create',details)).saved,false);
     // Dual Feral preferences remain independent of published and archived assignments.
@@ -600,6 +617,18 @@ async function run() {
     assert.equal((await ownDruid()).mainRole,'Tank');
     assert.equal((await markHybrid('Off Tank')).saved,true);
     assert.equal((await ownDruid()).history.find(r=>r.key===hybridRun.key).role,'Off Tank');
+    const retired=await act(joined.id,'create',{...details,title:'Cancelled fixture'});
+    const retiredView=async who=>(await service.currentAccount(who)).events.find(e=>e.key===retired.key);
+    const retire=async(who,action)=>act(who,action,{key:retired.key,revision:(await retiredView(who)).revision,confirm:action,reason:'  Low turnout  '});
+    assert.equal((await retire(player.id,'cancel')).saved,false);
+    assert.equal((await retire(joined.id,'cancel')).saved,true);
+    assert.equal((await retiredView(player.id)).cancelReason,'Low turnout');
+    assert.equal((await retire(joined.id,'delete')).saved,false);
+    assert.equal((await retire(owner,'restore')).saved,true);
+    assert.equal((await retiredView(player.id)).open,true);
+    assert.equal((await retire(owner,'delete')).saved,true);
+    for(const who of [owner,joined.id,player.id])assert.equal(await retiredView(who),undefined);
+    assert.equal((await dbRaids.findOne({where:{raidKey:retired.key}})).settings.deleted,true);
     const run=await act(joined.id,'create',details);
     const druidChoice=(await service.currentAccount(druid.id)).events.find(e=>e.key===run.key).choices.find(c=>c.id==='8883');
     assert.equal(druidChoice.mainRole,'Tank');
@@ -689,7 +718,7 @@ async function run() {
     await endRaid({...archived,visibility:'Invite-only'});
     assert.equal(await viewRun(),undefined);
     await endRaid({...archived,cancelled:true});
-    assert.equal(await viewRun(),undefined);
+    assert.equal((await viewRun()).cancelled,true);
     await endRaid(archived);
     const sessionCheck=(op)=>dispatch(app,owner,'state',{op,key:'k'.repeat(43),kind:'session',data:{actor:joined.id,until:Date.now()+60000}});
     assert.equal(await sessionCheck('set'),true);

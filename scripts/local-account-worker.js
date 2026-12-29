@@ -26,6 +26,11 @@ async function start() {
   });
   process.on('message', async ({ id, action, value }) => {
     try {
+      if (action === 'accountDirectory' || action === 'saveProviderTag') {
+        const account=action==='accountDirectory'?await accounts.accountDirectory(value.actor):{saved:await accounts.saveProviderTag(value)};
+        if(process.connected)process.send({id,account});
+        return;
+      }
       if (action === 'raidAction') {
         const account = await accounts.raidAction(value.actor, value.action, value.input);
         if (process.connected) process.send({ id, account });

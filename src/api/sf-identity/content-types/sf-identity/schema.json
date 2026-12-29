@@ -26,6 +26,10 @@
       ],
       "required": true
     },
+    "displayTag": {
+      "type": "string",
+      "private": true
+    },
     "providerSubject": {
       "type": "string",
       "required": true,

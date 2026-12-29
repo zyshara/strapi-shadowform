@@ -8,11 +8,12 @@ const legacy = { visibility: 'Guild-only', attendance: true, minutes: 0 };
 const denied = { saved: false };
 const closes = (event, cfg) => Date.parse(event.startsAt) - cfg.minutes * 60000;
 
-module.exports = ({ strapi, raids, guildByKey, active, capabilities, canPlan, membership, matches, characters, kdenKey }) => {
+module.exports = ({ strapi, raids, guildByKey, active, capabilities, canPlan, verifiedIds, membership, matches, characters, kdenKey }) => {
   async function viewer(account, guild, chars) {
     const explicit = await membership(guild, account);
     const ids = matches(new Set(chars.map(c => c.blizzardId)), guild);
-    return { ids, explicit: Boolean(explicit), manager: capabilities(account.accountKey,guild,ids,explicit).canManage };
+    const rights=capabilities(account.accountKey,guild,ids,explicit);
+    return { ids, explicit:Boolean(explicit), manager:rights.canManage,canDelete:rights.canGrant };
   }
 
   async function calendar(account, chars, preview = null) {
@@ -31,11 +32,24 @@ module.exports = ({ strapi, raids, guildByKey, active, capabilities, canPlan, me
           ? {...row,actor:account.accountKey,ticket:row.ticket?'preview':undefined} : row);
       }
       if (!viewers.has(guild.id)) viewers.set(guild.id, await viewer(account, guild, chars));
-      const { ids, explicit, manager } = viewers.get(guild.id);
+      const { ids, explicit, manager, canDelete } = viewers.get(guild.id);
       const cfg = event.settings || legacy;
+      if(cfg.deleted)continue;
       const choices = policy.eligibility(cfg, chars, ids, explicit);
       const signed = event.signups.some(r => r.actor === account.accountKey);
       const past = Date.parse(event.startsAt) <= Date.now();
+      if(cfg.cancelled){
+        const publicRun=['Public','PUG-friendly'].includes(cfg.visibility);
+        const permitted=past?(ids.size || explicit) && (publicRun || cfg.visibility==='Guild-only'):choices.length || publicRun;
+        if(!manager && !signed && !permitted)continue;
+        result.push({key:event.raidKey,title:event.title,startsAt:event.startsAt,icon:cfg.icon,
+          guildKey:guild.guildKey,guildName:guild.name,template:policy.templates[cfg.template],
+          visibility:cfg.visibility,duration:cfg.duration || 180,open:false,past,cancelled:true,
+          cancelReason:cfg.cancelReason || '',manager,canDelete:!!canDelete,
+          ...(manager?{revision:new Date(event.updatedAt).toISOString(),audit:(cfg.audit||[]).map(({actor,...entry})=>entry)}:{}),
+          choices:[],signups:signed?[{mine:true}]:[]});
+        continue;
+      }
       // Personal history stays available after a guest run without granting access to the host roster.
       if (past && !preview && !cfg.cancelled) {
         for (const row of event.signups) {
@@ -79,7 +93,7 @@ module.exports = ({ strapi, raids, guildByKey, active, capabilities, canPlan, me
         duration:cfg.duration || 180, icon:cfg.icon || '🌺', hours:cfg.hours || 0,
         confirmMinutes:cfg.confirmMinutes ?? (cfg.hours ?? 0)*60,
         confirmBy:new Date(windows.due(event)).toISOString(),
-        visibility: cfg.visibility, templateKey: cfg.template, attendance: true, manager,
+        visibility: cfg.visibility, templateKey: cfg.template, attendance: true, manager,canDelete:!!canDelete,
         ...(manager ? { audit:(cfg.audit || []).map(({actor,...entry})=>entry), pool:policy.week(event.startsAt),draft:cfg.draft,published:cfg.published || event.signups.some(s=>s.assignment),officerNotes:cfg.officerNotes, invites: cfg.guests || [], revision: new Date(event.updatedAt).toISOString() } : {}),
         template: policy.templates[cfg.template], choices: choices.map(c => ({
           id: c.blizzardId, name: policy.nameOf(c), characterClass:c.characterClass, specs: policy.specsFor(c), mainSpec:c.mainSpec,mainRole:c.mainRole,offSpec:c.offSpec,offRole:c.offRole,
@@ -139,6 +153,22 @@ module.exports = ({ strapi, raids, guildByKey, active, capabilities, canPlan, me
       const cfg = event.settings || legacy;
       const past = Date.parse(event.startsAt) <= Date.now();
       const signups = event.signups.map(row => ({ ...row }));
+      if(cfg.deleted)return denied;
+      if(action==='delete' || action==='restore'){
+        const rights=capabilities(actor,event.guild,await verifiedIds(account,event.guild),await membership(event.guild,account));
+        if(!rights.canGrant || input.confirm!==action)return denied;
+        if(input.revision!==new Date(event.updatedAt).toISOString())return {saved:false,reason:'stale'};
+        if(action==='delete'){
+          await save({where:{id:event.id},data:{settings:{...cfg,cancelled:true,deleted:true}}});
+        }else{
+          if(!cfg.cancelled || past)return denied;
+          const settings={...cfg,cancelled:false,published:false,draft:[]};
+          delete settings.cancelReason;
+          const rows=signups.filter(r=>r.status!=='Invited').map(r=>({...r,assignment:null,slot:0,group:null,duty:null,confirmed:false,ticket:null}));
+          await save({where:{id:event.id},data:{settings,signups:rows}});
+        }
+        return {saved:true,key:event.raidKey};
+      }
       if (cfg.cancelled) return denied;
       if (['draft','compose','manual','remove','cancel'].includes(action)) {
         if (past || (!await canPlan(account,event.guild))) return denied;

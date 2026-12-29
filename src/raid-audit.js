@@ -2,7 +2,7 @@
 
 const actions = {
   backfill:'Backfilled raid',history:'Edited historical roster',create:'Scheduled raid', edit:'Edited raid', roster:'Updated roster and attendance',
-  compose:'Published roster', cancel:'Cancelled raid', manual:'Added player', remove:'Removed player',
+  compose:'Published roster', cancel:'Cancelled raid', delete:'Deleted raid', restore:'Restored raid', manual:'Added player', remove:'Removed player',
   place:'Updated placement', attendance:'Updated attendance', signup:'Updated signup',
   withdraw:'Withdrew signup', confirm:'Confirmed own spot', decline:'Declined spot',
   'confirm-player':'Confirmed on behalf of a player',
@@ -16,6 +16,7 @@ function record(event, data, action, who, actor) {
   const diff = (label,a,b) => {
     if ((a ?? '') !== (b ?? '')) changes.push({label,from:a ?? '',to:b ?? ''});
   };
+  if(action==='cancel')diff('Reason','',after.cancelReason);
   if (action === 'edit') {
     diff('Title',event.title,data.title);
     diff('Start',new Date(event.startsAt).toISOString(),new Date(data.startsAt).toISOString());
