@@ -24,6 +24,10 @@
       "private": true,
       "unique": true
     },
+    "timeDisplay": {
+      "type": "string",
+      "private": true
+    },
     "blocked": {
       "type": "boolean",
       "required": true,

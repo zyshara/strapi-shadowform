@@ -87,3 +87,5 @@ The guild planner route groups active runs by guild, template and reset week. It
 Raid settings retain the latest 200 saved changes per run, excluding private draft autosaves. The raid write and audit entry share a transaction. Only managers receive history. Internal actor keys stay in storage, while display names use the signup or a guild character. Historical members receive a personal match flag without credentials. Manager confirmations check the published seat, revision, authority, deadline, capacity and overlap.
 
 Historical edits use a single revision-checked raid write. New guild rows derive identity from the guild roster, manual guests receive independent IDs, and existing snapshots preserve identity. Backfills have no scheduling side effects. Calendar access includes older history and skips sibling searches for completed raids.
+
+The private nullable sf_accounts.time_display field stores auto, local or server per active account. A missing preference uses auto. Time zones and calendar dates are resolved on the client.

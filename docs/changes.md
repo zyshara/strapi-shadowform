@@ -1,5 +1,9 @@
 # CMS change notes
 
+## Account time display
+
+Add the private optional timeDisplay field and authenticated preference update. No existing accounts need a backfill.
+
 ## Historical planner
 
 Allow guild managers to backfill past runs and audit roster and attendance corrections. Include history beyond 30 days.

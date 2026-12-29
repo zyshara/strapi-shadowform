@@ -263,6 +263,12 @@ module.exports = ({ strapi }) => {
         }
       });
     },
+    async setTimeDisplay({actor,mode}) {
+      if (!['auto','server','local'].includes(mode)) return false;
+      const account=await active(actor);
+      await accounts.update({where:{id:account.id},data:{timeDisplay:mode}});
+      return true;
+    },
     async currentAccount(actor) {
       const account = await active(actor);
       const links = await identities.findMany({ where: { account: { id: account.id } }, select: ['provider'] });
@@ -290,7 +296,7 @@ module.exports = ({ strapi }) => {
         key: g.guildKey, canManage: capabilities(actor,g,new Set(g.ids || []),joined.find(m=>m.guild?.guildKey===g.guildKey)).canManage,
         name: g.name, kden: g.guildKey === kdenKey, characterIds: g.ids || [],
       })).sort((a,b) => a.name.localeCompare(b.name));
-      return { ...(owner(actor) ? {directory:await this.foreverGuilds()} : {}), id: account.accountKey, plannerOwner: owner(account.accountKey), characters: roster, guilds: myGuilds,
+      return { ...(owner(actor) ? {directory:await this.foreverGuilds()} : {}), id: account.accountKey, timeDisplay: account.timeDisplay || 'auto', plannerOwner: owner(account.accountKey), characters: roster, guilds: myGuilds,
         events: await calendar(account, roster), templates: require('../../../raid-policy').templates,
         providers: links.map(link => link.provider).sort() };
     },

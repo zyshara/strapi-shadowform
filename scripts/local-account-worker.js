@@ -37,7 +37,7 @@ async function start() {
         if (process.connected) process.send({id,account});
         return;
       }
-      if (action === 'setLeadership') {
+      if (action === 'setLeadership' || action === 'setTimeDisplay') {
         const saved = await accounts[action](value);
         if (process.connected) process.send({ id, account: { saved } });
         return;

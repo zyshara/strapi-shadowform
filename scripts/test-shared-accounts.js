@@ -506,6 +506,14 @@ async function run() {
     assert.equal((await dispatch(app,owner,'guildPage',{actor:joined.id,key:kden})).available,false);
     await service.storeRoster({...betaGuild,roster:[...betaGuild.roster,{...member,id:'8882'}]},owner);
     const player=await beta({...battle('77774'),characters:[{...hero,blizzardId:'8882',ruleset:'PvP',faction:'Alliance'}]});
+    const preference=mode=>dispatch(app,owner,'setTimeDisplay',{actor:player.id,mode});
+    assert.equal((await service.currentAccount(player.id)).timeDisplay,'auto');
+    assert.equal((await preference('server')).saved,true);
+    assert.equal((await preference('other')).saved,false);
+    assert.equal((await service.currentAccount(player.id)).timeDisplay,'server');
+    assert.equal((await service.currentAccount(joined.id)).timeDisplay,'auto');
+    assert.equal((await preference('local')).saved,true);
+    assert.equal((await preference('auto')).saved,true);
     const act=(actor,action,input)=>dispatch(app,owner,'raidAction',{actor,action,input});
     const details={...event,startsAt:new Date(Date.now()+600000).toISOString(),deadline:"0",guildKey:betaGuild.key,visibility:'Guild-only',officerNotes:'Private'};
     assert.equal((await act(player.id,'create',details)).saved,false);
