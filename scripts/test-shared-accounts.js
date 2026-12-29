@@ -150,6 +150,29 @@ async function run() {
     assert.equal((await service.raidAction(first, 'create', event)).saved, false);
     process.env.SF_PLANNER_OWNER_ID = second;
     const { key } = await service.raidAction(second, 'create', event);
+    const oldInput={...event,startsAt:new Date(Date.now()-50*86400000).toISOString()};
+    assert.equal((await service.raidAction(first,'backfill',oldInput)).saved,false);
+    assert.equal((await service.raidAction(second,'backfill',event)).saved,false);
+    const oldKey=(await service.raidAction(second,'backfill',oldInput)).key;
+    const archivedRun=async()=> (await service.currentAccount(second)).events.find(e=>e.key===oldKey);
+    const revision=(await archivedRun()).revision;
+    const historicalSave=(rows,actor=second)=>service.raidAction(actor,'history',{key:oldKey,revision,rows:JSON.stringify(rows)});
+    const guest={source:'manual',name:'Historical Guest',characterClass:'Priest',spec:'Holy',role:'Healer',mark:'Present',slot:1};
+    assert.equal((await historicalSave([guest],first)).saved,false);
+    assert.equal((await historicalSave([guest,{...guest,name:'Duplicate seat'}])).saved,false);
+    assert.equal((await historicalSave([{...guest,spec:'Fury'}])).saved,false);
+    const guildEntry={source:'guild',id:member.id,name:'Spoofed',role:'Healer',spec:'',slot:2,mark:'Late'};
+    assert.equal((await historicalSave([guest,guildEntry])).saved,true);
+    assert.equal((await archivedRun()).signups[1].name,member.name);
+    assert.equal((await service.raidAction(second,'history',{key,revision,rows:'[]'})).saved,false);
+    const changePast=await service.raidAction(second,'history',{key:oldKey,revision:(await archivedRun()).revision,
+      rows:JSON.stringify([{...guest,source:'existing',index:0,name:'Edited',slot:3}])});
+    assert.equal(changePast.saved,true);
+    assert.equal((await archivedRun()).signups[0].name,guest.name);
+    assert.equal((await archivedRun()).signups.length,1);
+    assert.equal((await historicalSave([])).reason,'stale');
+    assert.equal((await archivedRun()).signups[0].attended,'Present');
+    assert.equal((await archivedRun()).audit[0].action,'Edited historical roster');
     const otherRaid = await service.raidAction(second, 'create', event);
     delete process.env.SF_PLANNER_OWNER_ID;
     const signup = { key, id: '101', role: 'Healer', spec: 'Holy' };
@@ -484,13 +507,13 @@ async function run() {
     await service.storeRoster({...betaGuild,roster:[...betaGuild.roster,{...member,id:'8882'}]},owner);
     const player=await beta({...battle('77774'),characters:[{...hero,blizzardId:'8882',ruleset:'PvP',faction:'Alliance'}]});
     const act=(actor,action,input)=>dispatch(app,owner,'raidAction',{actor,action,input});
-    const details={...event,guildKey:betaGuild.key,visibility:'Guild-only',officerNotes:'Private'};
+    const details={...event,startsAt:new Date(Date.now()+600000).toISOString(),deadline:"0",guildKey:betaGuild.key,visibility:'Guild-only',officerNotes:'Private'};
     assert.equal((await act(player.id,'create',details)).saved,false);
     const run=await act(joined.id,'create',details);
     assert.equal(run.saved,true);
     const viewRun=async()=> (await dispatch(app,owner,'current',player.id)).events.find(r=>r.key===run.key);
     assert.equal((await viewRun()).officerNotes,undefined);
-    assert.equal((await act(player.id,'signup',{...signup,key:run.key,id:'8882',status:'Available'})).saved,true);
+    assert.equal((await act(player.id,'signup',{...signup,key:run.key,id:'8882',status:'Available',flexRole:'DPS',flexSpec:'Shadow Magic'})).saved,true);
     const assignment={key:run.key,id:'8882',assignment:'primary'};
     assert.equal((await act(player.id,'place',assignment)).saved,false);
     assert.equal((await act(joined.id,'place',assignment)).saved,true);
@@ -506,9 +529,55 @@ async function run() {
     assert.equal((await simulate(owner,'officer')).guild.canGrant,false);
     assert.equal((await simulate(owner,'editor')).guild.canManage,true);
     assert.equal((await simulate(owner,'master')).guild.canGrant,true);
+    // Cross the start boundary with a real published roster, without changing the stored start.
+    const runForOfficer=async()=> (await dispatch(app,owner,'current',joined.id)).events.find(r=>r.key===run.key);
+    const updateRun=async(action,input)=>act(joined.id,action,{key:run.key,revision:(await runForOfficer()).revision,...input});
+    for(const name of ['Unknown PUG','Bench PUG']){
+      assert.equal((await updateRun('manual',{name,guest:'on',characterClass:'Warrior',role:'Tank',spec:''})).saved,true);
+    }
+    const published={slot0:'7',choice0:'flex',slot1:'1',choice1:'primary',duty1:'Main Tank',slot2:'bench'};
+    assert.equal((await updateRun('compose',published)).saved,true);
     const guildTicket=(await viewRun()).signups[0].ticket;
     assert.equal((await act(player.id,'confirm',{key:run.key,ticket:guildTicket})).saved,true);
-    assert.equal((await viewRun()).signups[0].placement,'Confirmed');
+    assert.equal((await updateRun('draft',{...published,slot0:'3'})).saved,true);
+    const realNow=Date.now;
+    try {
+      const startAt=Date.parse(details.startsAt);
+      Date.now=()=>startAt-1;
+      const before=await viewRun();
+      assert.equal(before.past,false);
+      assert.equal(before.signups[0].placement,'Confirmed');
+      assert.equal(before.signups[2].placement,'Bench');
+      Date.now=()=>startAt;
+      const after=await viewRun();
+      assert.equal(after.past,true);
+      assert.equal(after.open,false);
+      assert.equal(after.startsAt,before.startsAt);
+      assert.equal(after.signups[0].mine,true);
+      assert.deepEqual(after.signups[0].assigned,{role:'DPS',spec:'Shadow Magic'});
+      assert.equal(after.signups[0].slot,7);
+      assert.equal(after.signups[0].group,2);
+      assert.equal(after.signups[0].attended,undefined);
+      assert.equal(after.signups[1].guest,true);
+      assert.equal(after.signups[1].duty,'Main Tank');
+      assert.equal(after.signups[1].spec,'Unspecified');
+      assert.equal(after.signups[2].slot,0);
+      assert.equal(after.audit,undefined);
+      for(const r of after.signups)for(const k of ['actor','ticket','id','otherRuns'])assert(!(k in r));
+      const officerRun=await runForOfficer();
+      assert.equal(officerRun.signups[0].confirmed,true);
+      assert.equal(officerRun.officerNotes,'Private');
+      assert.equal((await updateRun('compose',published)).saved,false);
+      assert.equal((await act(player.id,'decline',{key:run.key,ticket:guildTicket})).saved,false);
+      const rows=officerRun.signups.map((s,index)=>({index,source:'existing',slot:s.slot,role:s.duty||s.assigned?.role||s.role,spec:s.assigned?.spec||s.spec,mark:index===2?'Unmarked':'Present'}));
+      assert.equal((await updateRun('history',{rows:JSON.stringify(rows)})).saved,true);
+      const corrected=await viewRun();
+      assert.equal(corrected.signups[0].historySpec,'Shadow Magic');
+      assert.equal(corrected.signups[0].attended,'Present');
+      assert.equal(corrected.signups[1].historySpec,'Unspecified');
+      assert.equal(corrected.signups[2].attended,'Unmarked');
+      assert.equal((await runForOfficer()).audit[0].action,'Edited historical roster');
+    } finally { Date.now=realNow; }
     const endRaid = settings=>dbRaids.update({where:{raidKey:run.key},data:{
       startsAt:new Date(Date.now()-60000).toISOString(),settings,
     }});
@@ -517,7 +586,7 @@ async function run() {
     const readOnly=await viewRun();
     assert.equal(readOnly.past,true);
     assert.equal(readOnly.manager,false);
-    assert.equal(readOnly.signups.length,1);
+    assert.equal(readOnly.signups.length,3);
     for (const k of ['revision','officerNotes','invites']) assert(!(k in readOnly));
     for (const k of ['actor','ticket','id','otherRuns']) assert(!(k in readOnly.signups[0]));
     for (const action of ['edit','roster','attendance','place','withdraw','cancel']) {

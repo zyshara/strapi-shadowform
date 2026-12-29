@@ -1,7 +1,7 @@
 'use strict';
 
 const actions = {
-  create:'Scheduled raid', edit:'Edited raid', roster:'Updated roster and attendance',
+  backfill:'Backfilled raid',history:'Edited historical roster',create:'Scheduled raid', edit:'Edited raid', roster:'Updated roster and attendance',
   compose:'Published roster', cancel:'Cancelled raid', manual:'Added player', remove:'Removed player',
   place:'Updated placement', attendance:'Updated attendance', signup:'Updated signup',
   withdraw:'Withdrew signup', confirm:'Confirmed own spot', decline:'Declined spot',
@@ -31,7 +31,7 @@ function record(event, data, action, who, actor) {
   const prev=rows(event.signups || []), next=rows(data.signups || event.signups || []);
   function summary(s) {
     if (!s) return '';
-    return [s.status,s.msRole || s.duty || s.role,s.spec,s.flexRole,s.flexSpec && 'Off spec '+s.flexSpec,
+    return [s.status,s.msRole || s.duty || s.role,s.historySpec??s.spec,s.flexRole,s.flexSpec && 'Off spec '+s.flexSpec,
       s.duty,s.assignment,s.slot && 'Slot '+s.slot,s.confirmed && 'Confirmed',s.attended].filter(Boolean).join(' · ');
   }
   for (const id of new Set([...prev.keys(),...next.keys()])) {

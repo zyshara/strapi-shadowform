@@ -24,7 +24,7 @@ async function conflict(raids,event,rows) {
   const runs=await raids.findMany({where:{startsAt:{
     $gt:new Date(start-8*86400000).toISOString(),$lt:new Date(start+8*86400000).toISOString()}},populate:{guild:true}});
   for(const run of runs){
-    if(run.raidKey===event.raidKey || run.settings?.cancelled || !run.guild) continue;
+    if(run.raidKey===event.raidKey || run.settings?.cancelled || run.settings?.backfill || !run.guild) continue;
     const pool=policy.samePool(event,run);
     const overlap=overlaps(event,run);
     if(!pool && !overlap) continue;

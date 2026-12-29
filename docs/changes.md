@@ -1,5 +1,9 @@
 # CMS change notes
 
+## Historical planner
+
+Allow guild managers to backfill past runs and audit roster and attendance corrections. Include history beyond 30 days.
+
 ## Raid history and delegated confirmations
 
 Record changes from release onward. Managers can confirm for other seated players before the deadline. No schema migration.

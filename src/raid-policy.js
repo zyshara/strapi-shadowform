@@ -90,7 +90,7 @@ function week(startsAt) {
   return day.toISOString().slice(0, 10);
 }
 function samePool(event, other) {
-  return !event.settings?.cancelled && !other.settings?.cancelled && event.raidKey !== other.raidKey && event.guild.id === other.guild.id &&
+  return !event.settings?.backfill && !other.settings?.backfill && !event.settings?.cancelled && !other.settings?.cancelled && event.raidKey !== other.raidKey && event.guild.id === other.guild.id &&
     event.settings?.template === other.settings?.template && week(event.startsAt) === week(other.startsAt);
 }
 function holds(row, event) {

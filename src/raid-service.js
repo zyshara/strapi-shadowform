@@ -17,7 +17,6 @@ module.exports = ({ strapi, raids, guildByKey, active, capabilities, canPlan, me
 
   async function calendar(account, chars, preview = null) {
     const events = await raids.findMany({
-      where: { startsAt: { $gt: new Date(Date.now() - 30 * 86400000).toISOString() } },
       populate: { guild: true }, orderBy: { startsAt: 'asc' },
     });
     const groups = new Map();
@@ -46,14 +45,14 @@ module.exports = ({ strapi, raids, guildByKey, active, capabilities, canPlan, me
           startsAt:event.startsAt, past:true, open:false, manager:false, attendance:true,
           visibility:cfg.visibility, description:cfg.description, template:policy.templates[cfg.template],
           duration:cfg.duration || 180,
-          choices:[], signups:policy.placements(event).map(({actor,id,name,characterClass,group,slot,msRole,duty,role,spec,attended,assigned}) =>
-            ({name,characterClass,group,slot,msRole,duty,role,spec,attended,assigned,mine:actor === account.accountKey || ids.has(id)})),
+          choices:[], signups:policy.placements(event).map(({actor,id,name,characterClass,group,slot,msRole,duty,role,spec,historySpec,attended,assigned,guest}) =>
+            ({name,characterClass,group,slot,msRole,duty,role,spec,historySpec,attended,assigned,guest,mine:actor === account.accountKey || ids.has(id)})),
         });
         continue;
       }
       if (!manager && !signed && !choices.length && !['Public','PUG-friendly'].includes(cfg.visibility)) continue;
       const close = closes(event, cfg);
-      const siblings = events.filter(other => policy.samePool(event, other));
+      const siblings = past ? [] : events.filter(other => policy.samePool(event, other));
       function otherRuns(actor) {
         return siblings.flatMap(other => {
           const entry = other.signups.find(r => r.actor === actor);
@@ -95,7 +94,9 @@ module.exports = ({ strapi, raids, guildByKey, active, capabilities, canPlan, me
       data.settings=audit.record(event,data,action,who,actor);
       return data;
     }
-    if (action === 'create') {
+    const backfill=action==='backfill';
+    if (action === 'create' || backfill) {
+      if(backfill)input={...input,visibility:'Guild-only',deadline:'0',hours:'0',confirmMinutes:'0'};
       const key = input.guildKey || kdenKey;
       if (typeof key !== 'string') return denied;
       const guild = await guildByKey(key);
@@ -105,11 +106,11 @@ module.exports = ({ strapi, raids, guildByKey, active, capabilities, canPlan, me
       if(!timing)return denied;
       const notes = management.notes(input);
       if (!notes) return denied;
-      if (!cfg || !(Date.parse(input.startsAt) > Date.now()) || typeof input.title !== 'string' ||
+      if (!cfg || !(backfill ? Date.parse(input.startsAt)<Date.now() : Date.parse(input.startsAt)>Date.now()) || typeof input.title !== 'string' ||
           !input.title.trim() || input.title.length > 80) return denied;
-      if (closes(input, cfg) <= Date.now()) return { saved: false, reason: 'deadline' };
+      if (!backfill && closes(input, cfg) <= Date.now()) return { saved: false, reason: 'deadline' };
       const raidKey = randomUUID();
-      await raids.create({ data: await audited({guild}, { raidKey, guild: guild.id, settings: {...cfg,...notes,...timing}, startsAt: input.startsAt,
+      await raids.create({ data: await audited({guild}, { raidKey, guild: guild.id, settings: {...cfg,...notes,...timing,...(backfill?{backfill:true}:{})}, startsAt: input.startsAt,
         title: input.title.trim(), signups: [] }) });
       return { saved: true, key: raidKey };
     }
@@ -159,6 +160,14 @@ module.exports = ({ strapi, raids, guildByKey, active, capabilities, canPlan, me
         }
         await save({ where:{ id:event.id }, data:{ title:input.title.trim(), startsAt:input.startsAt, settings, signups } });
         return { saved:true, key:event.raidKey };
+      }
+      if(action==='history'){
+        if(!past || !await canPlan(account,event.guild))return denied;
+        if(input.revision!==new Date(event.updatedAt).toISOString())return {saved:false,reason:'stale'};
+        const rows=require('./raid-history').archiveRows(event,input.rows,matches);
+        if(!rows)return denied;
+        await save({where:{id:event.id},data:{signups:rows}});
+        return {saved:true,key:event.raidKey};
       }
       if (action === 'roster') {
         if (!past || (!await canPlan(account,event.guild))) return denied;
