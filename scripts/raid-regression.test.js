@@ -7,6 +7,24 @@ const { archiveRows } = require("../src/raid-history");
 const policy = require("../src/raid-policy");
 const { conflict, timing, overlaps } = require("../src/raid-window");
 const { classes, variantsFor } = require("../src/forever-specs");
+test("record attendance only for confirmed seats after the configured end",()=>{
+  const {due}=require("../src/raid-attendance");
+  const start=Date.parse("2031-01-04T03:00:00Z");
+  const raid={startsAt:new Date(start).toISOString(),settings:{duration:90}};
+  const finish=start+90*60000;
+  const row={confirmed:true,assignment:"primary"};
+  const event={...raid,signups:[row]};
+  assert.equal(due(event,finish-1),false);
+  assert.equal(due(event,finish),true);
+  assert.equal(due({...event,settings:{}},finish),false);
+  assert.equal(due({...event,signups:[{...row,assignment:"flex"}]},finish),true);
+  for(const key of ["cancelled","deleted","backfill"])
+    assert.equal(due({...event,settings:{duration:90,[key]:true}},finish),false);
+  for(const change of [{confirmed:false},{assignment:"bench"},{assignment:null},
+    ...["Present","Late","Unmarked","Absent","Excused"].map(attended=>({attended}))])
+    assert.equal(due({...event,signups:[{...row,...change}]},finish),false);
+  assert.equal(due({...event,startsAt:"2026-12-30T03:30:00Z"},finish),false);
+});
 const warrior = {
   id: "w",
   actor: "account",

@@ -1,5 +1,9 @@
 # CMS change notes
 
+## Automatic raid attendance
+
+Confirmed seats now count toward character history after the scheduled raid ends. The planner logs the change and officers can correct attendance in the historical editor. Unconfirmed and bench entries remain untouched.
+
 ## Specialization artwork
 
 The shared registry names a local image for every variant and separates Shaman and Druid Restoration. Stored spec names and roles are unchanged.

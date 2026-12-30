@@ -35,4 +35,4 @@ async function conflict(raids,event,rows) {
   }
   return null;
 }
-module.exports={timing,due,conflict,overlaps};
+module.exports={timing,due,end,conflict,overlaps};

@@ -1,6 +1,7 @@
 'use strict';
 
 const actions = {
+  autoAttendance:'Recorded attendance from confirmations',
   backfill:'Backfilled raid',history:'Edited historical roster',create:'Scheduled raid', edit:'Edited raid', roster:'Updated roster and attendance',
   compose:'Published roster', cancel:'Cancelled raid', delete:'Deleted raid', restore:'Restored raid', manual:'Added player', remove:'Removed player',
   place:'Updated placement', attendance:'Updated attendance', signup:'Updated signup',

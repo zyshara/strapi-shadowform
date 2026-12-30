@@ -1,5 +1,9 @@
 # CMS architecture and releases
 
+### Attendance from confirmations
+
+Strapi runs a minute-based attendance job for raids starting from 2026-12-30 07:51:29 UTC. The first tick after a restart checks the entire rollout period. Later ticks look back one maximum raid duration from the last successful check. After the scheduled end, confirmed primary and flex seats without a recorded mark become Present. The job uses the same transaction lock as officer edits, rereads the persisted roster and writes the audit entry with the changed rows. Explicit marks including Unmarked survive retries. Cancelled, deleted and manually backfilled raids are excluded.
+
 The private planner service uses POST /api/internal/planner with an explicit owner gate and dedicated server credential. Its controller rejects non-HTTPS requests and checks the credential before dispatch. The configured Koa proxy setting requires a trusted TLS-terminating router. Only known operations reach the shared account service. Do not add generic CRUD routes for private planner models. The sf-state model holds hashed session identifiers, one-use login attempts and sync leases. Expired rows are ignored on reads and collected on writes. The production database remains the existing Strapi PostgreSQL pool.
 
 Strapi 5 owns content models in `src/api`, shared components in `src/components` and user extensions in `src/extensions/users-permissions`. The public site consumes CMS data from a separate Express repository. Strapi administrator access and application user roles are separate.
